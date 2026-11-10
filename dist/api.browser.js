@@ -627,13 +627,12 @@
     "ariaHidden",
     "unrendered"
   ]);
-  var POST_CASCADING_INTERACTIVITY_CHECKS = /* @__PURE__ */ new Set([
-    "collapsed",
-    "clipped",
-    "offScrolled",
-    "offViewport",
-    "occluded"
-  ]);
+  var CASCADING_OFF_INTERACTIVITY_CHECKS = Object.fromEntries(
+    [...CASCADING_NON_INTERACTIVITY_CHECKS].map((check) => [check, false])
+  );
+  var NON_CASCADING_OFF_INTERACTIVITY_CHECKS = Object.fromEntries(
+    Object.keys(DEFAULT_INTERACTIVITY_CHECKS).filter((check) => !CASCADING_NON_INTERACTIVITY_CHECKS.has(check)).map((check) => [check, false])
+  );
   var DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS = new Map(
     Object.entries({
       // Do not filter 'styled' inputs (commonly deliberately hidden or occluded by click-through custom UI)
@@ -713,6 +712,16 @@
     const parent = virtual.parentElement ?? virtual.parentNode;
     parent?.removeChild(virtual);
   }
+  function checkNonCascading(liveElement, applicableChecks, onNonInteractive) {
+    const result = checkInteractivity(liveElement, {
+      ...applicableChecks,
+      ...CASCADING_OFF_INTERACTIVITY_CHECKS
+    });
+    if (onNonInteractive && !result.isInteractive) {
+      onNonInteractive(liveElement, result.reason);
+    }
+    return result.isInteractive;
+  }
   function filterDOM(liveElement, virtualElement, isRoot, checks, inheritedChecks, elementOverrideChecks, rescueSelectors, parentVerifiedChecks, onNonInteractive) {
     const overrides = elementOverrideChecks.get(liveElement.tagName.toLowerCase()) ?? {};
     const applicableChecks = {
@@ -723,13 +732,16 @@
     const descendantChecks = Object.keys(overrides).length ? { ...inheritedChecks, ...pickCascading(overrides) } : inheritedChecks;
     const enabledCascadingChecks = pickEnabledCascading(applicableChecks);
     const skipParentChecks = !liveElement.assignedSlot && enabledCascadingChecks.every((check) => parentVerifiedChecks.has(check));
-    const result = checkInteractivity(liveElement, applicableChecks, { skipParentChecks });
-    const verifiedChecks = result.isInteractive || !!result.reason && POST_CASCADING_INTERACTIVITY_CHECKS.has(result.reason) ? new Set(enabledCascadingChecks) : /* @__PURE__ */ new Set();
-    if (onNonInteractive && !result.isInteractive) {
-      onNonInteractive(liveElement, result.reason);
+    const cascadingResult = checkInteractivity(liveElement, {
+      ...applicableChecks,
+      ...NON_CASCADING_OFF_INTERACTIVITY_CHECKS
+    }, { skipParentChecks });
+    const verifiedChecks = cascadingResult.isInteractive ? new Set(enabledCascadingChecks) : /* @__PURE__ */ new Set();
+    if (onNonInteractive && !cascadingResult.isInteractive) {
+      onNonInteractive(liveElement, cascadingResult.reason);
     }
-    if (!result.isInteractive && result.reason && CASCADING_NON_INTERACTIVITY_CHECKS.has(result.reason)) {
-      const rescueSelector = rescueSelectors.get(result.reason);
+    if (!cascadingResult.isInteractive && cascadingResult.reason && CASCADING_NON_INTERACTIVITY_CHECKS.has(cascadingResult.reason)) {
+      const rescueSelector = rescueSelectors.get(cascadingResult.reason);
       if (!rescueSelector || !containsDeep(liveElement, rescueSelector)) {
         if (!isRoot) {
           removeVirtual(virtualElement);
@@ -738,11 +750,12 @@
       }
     }
     if (liveElement instanceof HTMLSelectElement && !liveElement.multiple && liveElement.size <= 1) {
-      if (isRoot) return result.isInteractive;
-      if (!result.isInteractive) {
+      const isInteractive2 = cascadingResult.isInteractive && checkNonCascading(liveElement, applicableChecks, onNonInteractive);
+      if (isRoot) return isInteractive2;
+      if (!isInteractive2) {
         removeVirtual(virtualElement);
       }
-      return result.isInteractive;
+      return isInteractive2;
     }
     const pairs = [];
     const liveShadow = liveElement.shadowRoot;
@@ -769,7 +782,8 @@
         hasInteractiveDescendant = true;
       }
     }
-    const keep = result.isInteractive || hasInteractiveDescendant;
+    const isInteractive = cascadingResult.isInteractive && !hasInteractiveDescendant && checkNonCascading(liveElement, applicableChecks, onNonInteractive);
+    const keep = isInteractive || hasInteractiveDescendant;
     if (isRoot) return keep;
     if (!keep) removeVirtual(virtualElement);
     return keep;

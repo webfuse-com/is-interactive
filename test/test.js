@@ -9,11 +9,31 @@ const ARGS = process.argv.slice(2);
 const HEADLESS = !ARGS.includes("--no-headless");
 const KEEPALIVE = ARGS.includes("--keepalive");
 const NO_HEADLESS_TIMEOUT = ARGS.includes("--timeout") ? parseInt(ARGS[ARGS.indexOf("--timeout") + 1]) : 2000;
+const CONCURRENCY = ARGS.includes("--concurrency") ? parseInt(ARGS[ARGS.indexOf("--concurrency") + 1]) : 4;
 
 const activeBrowsers = new Set();
+const pendingBrowserSlots = [];
  
 let hasError = false;
+let runningBrowsers = 0;
 
+
+async function acquireBrowserSlot() {
+    if(runningBrowsers < CONCURRENCY) {
+        runningBrowsers++;
+
+        return;
+    }
+
+    // Released slots are handed over directly
+    await new Promise(resolve => pendingBrowserSlots.push(resolve));
+}
+
+function releaseBrowserSlot() {
+    const next = pendingBrowserSlots.shift();
+
+    next ? next() : runningBrowsers--;
+}
 
 async function cleanupBrowsers() {
     for(const browser of activeBrowsers) {
@@ -74,6 +94,8 @@ global.test = async function(title, cb) {
             : console.log(`\x1b[32mTests succeeded.\x1b[0m`);
     });
 
+    const t0 = Date.now();
+
     try {
         await cb();
     } catch(err) {
@@ -82,10 +104,22 @@ global.test = async function(title, cb) {
         hasError = true;
     }
 
+    console.debug(`\x1b[2mRan ${Math.round(Date.now() - t0)}ms.\x1b[0m`);
+
     hasError && (process.exitCode = 1);
 }
 
-global.runBrowser = async function(url, inPageCallback, inPageCallbackArgs = [], options = {}) {
+global.runBrowser = async function(...args) {
+    await acquireBrowserSlot();
+
+    try {
+        return await runBrowserInSlot(...args);
+    } finally {
+        releaseBrowserSlot();
+    }
+}
+
+async function runBrowserInSlot(url, inPageCallback, inPageCallbackArgs = [], options = {}) {
     const optionsWithDefaults = {
         viewport: [ 800, 600 ],
 

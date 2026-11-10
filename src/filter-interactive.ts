@@ -9,14 +9,15 @@ const CASCADING_NON_INTERACTIVITY_CHECKS: ReadonlySet<keyof InteractivityChecks 
     "ariaHidden",
     "unrendered"
 ]);
-// Checks evaluated after all cascading checks (order in checkInteractivity)
-const POST_CASCADING_INTERACTIVITY_CHECKS: ReadonlySet<keyof InteractivityChecks | "notElement"> = new Set([
-    "collapsed",
-    "clipped",
-    "offScrolled",
-    "offViewport",
-    "occluded"
-]);
+const CASCADING_OFF_INTERACTIVITY_CHECKS: Partial<InteractivityChecks> = Object.fromEntries(
+    [ ...CASCADING_NON_INTERACTIVITY_CHECKS ]
+        .map((check: keyof InteractivityChecks | "notElement") => [ check, false ])
+);
+const NON_CASCADING_OFF_INTERACTIVITY_CHECKS: Partial<InteractivityChecks> = Object.fromEntries(
+    (Object.keys(DEFAULT_INTERACTIVITY_CHECKS) as (keyof InteractivityChecks)[])
+        .filter((check: keyof InteractivityChecks) => !CASCADING_NON_INTERACTIVITY_CHECKS.has(check))
+        .map((check: keyof InteractivityChecks) => [ check, false ])
+);
 const DEFAULT_FILTER_OVERRIDE_INTERACTIVITY_CHECKS: Map<string, Partial<InteractivityChecks>> = new Map(
     Object.entries({
         // Do not filter 'styled' inputs (commonly deliberately hidden or occluded by click-through custom UI)
@@ -124,6 +125,23 @@ function removeVirtual(virtual: Element): void {
     parent?.removeChild(virtual);
 }
 
+function checkNonCascading(
+    liveElement: Element,
+    applicableChecks: Partial<InteractivityChecks>,
+    onNonInteractive?: (liveElement: Element, reason: InteractivityResult["reason"]) => void
+): boolean {
+    const result: InteractivityResult = checkInteractivity(liveElement, {
+        ...applicableChecks,
+        ...CASCADING_OFF_INTERACTIVITY_CHECKS
+    });
+
+    if(onNonInteractive && !result.isInteractive) {
+        onNonInteractive(liveElement, result.reason);
+    }
+
+    return result.isInteractive;
+}
+
 function filterDOM(
     liveElement: Element,
     virtualElement: Element,
@@ -154,26 +172,26 @@ function filterDOM(
     const skipParentChecks: boolean = !(liveElement as any).assignedSlot
         && enabledCascadingChecks.every((check: keyof InteractivityChecks) => parentVerifiedChecks.has(check));
 
-    const result: InteractivityResult = checkInteractivity(liveElement, applicableChecks, { skipParentChecks });
+    const cascadingResult: InteractivityResult = checkInteractivity(liveElement, {
+        ...applicableChecks,
+        ...NON_CASCADING_OFF_INTERACTIVITY_CHECKS
+    }, { skipParentChecks });
 
     // Element and its ancestors pass these checks
-    const verifiedChecks: ReadonlySet<keyof InteractivityChecks> = (
-        result.isInteractive
-        || (!!result.reason && POST_CASCADING_INTERACTIVITY_CHECKS.has(result.reason))
-    )
+    const verifiedChecks: ReadonlySet<keyof InteractivityChecks> = cascadingResult.isInteractive
         ? new Set(enabledCascadingChecks)
         : new Set();
 
-    if(onNonInteractive && !result.isInteractive) {
-        onNonInteractive(liveElement, result.reason);
+    if(onNonInteractive && !cascadingResult.isInteractive) {
+        onNonInteractive(liveElement, cascadingResult.reason);
     }
 
     if(
-        !result.isInteractive
-        && result.reason
-        && CASCADING_NON_INTERACTIVITY_CHECKS.has(result.reason)
+        !cascadingResult.isInteractive
+        && cascadingResult.reason
+        && CASCADING_NON_INTERACTIVITY_CHECKS.has(cascadingResult.reason)
     ) {
-        const rescueSelector: string | undefined = rescueSelectors.get(result.reason);
+        const rescueSelector: string | undefined = rescueSelectors.get(cascadingResult.reason);
 
         // Only cascade if no descendant tag overrides this very check
         if(!rescueSelector || !containsDeep(liveElement, rescueSelector)) {
@@ -186,13 +204,16 @@ function filterDOM(
     }
 
     if((liveElement instanceof HTMLSelectElement) && !liveElement.multiple && (liveElement.size <= 1)) {
-        if(isRoot) return result.isInteractive;
+        const isInteractive: boolean = cascadingResult.isInteractive
+            && checkNonCascading(liveElement, applicableChecks, onNonInteractive);
 
-        if(!result.isInteractive) {
+        if(isRoot) return isInteractive;
+
+        if(!isInteractive) {
             removeVirtual(virtualElement);
         }
 
-        return result.isInteractive;
+        return isInteractive;
     }
 
     const pairs: [ Element, Element ][] = [];
@@ -230,7 +251,12 @@ function filterDOM(
         }
     }
 
-    const keep: boolean = result.isInteractive || hasInteractiveDescendant;
+    // Kept regardless with an interactive descendant: skip its remaining checks
+    const isInteractive: boolean = cascadingResult.isInteractive
+        && !hasInteractiveDescendant
+        && checkNonCascading(liveElement, applicableChecks, onNonInteractive);
+
+    const keep: boolean = isInteractive || hasInteractiveDescendant;
 
     if(isRoot) return keep;
 
