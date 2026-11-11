@@ -83,6 +83,12 @@ function isUnrenderedByParent(element: Element, parent: Element | null): boolean
         && (element !== parent.querySelector(":scope > summary"));
 }
 
+function isFocusable(element: Element): boolean {
+    return ((readProperty<number>(element, "tabIndex") ?? -1) >= 0)
+        || element.hasAttribute("tabindex")
+        || (readProperty<boolean>(element, "isContentEditable") === true);
+}
+
 function closestComposed(element: Element, predicate: (element: Element) => boolean, skipParents: boolean = false): Element | null {
     let currentElement: Element | null = element;
 
@@ -253,7 +259,7 @@ export function checkInteractivity(
             };
         }
  
-        if(closestComposed(element, el => el.getAttribute("aria-disabled") === "true")) {
+        if(closestComposed(element, el => el.getAttribute("aria-disabled") === "true", !isFocusable(element))) {
             return {
                 isInteractive: false,
                 reason: "disabled"

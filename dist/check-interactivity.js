@@ -53,6 +53,9 @@ function isUnrenderedByParent(element, parent) {
   }
   return parent.tagName === "DETAILS" && !parent.open && element !== parent.querySelector(":scope > summary");
 }
+function isFocusable(element) {
+  return (readProperty(element, "tabIndex") ?? -1) >= 0 || element.hasAttribute("tabindex") || readProperty(element, "isContentEditable") === true;
+}
 function closestComposed(element, predicate, skipParents = false) {
   let currentElement = element;
   while (currentElement) {
@@ -171,7 +174,7 @@ function checkInteractivity(element, checks = {}, options = {}) {
         reason: "disabled"
       };
     }
-    if (closestComposed(element, (el) => el.getAttribute("aria-disabled") === "true")) {
+    if (closestComposed(element, (el) => el.getAttribute("aria-disabled") === "true", !isFocusable(element))) {
       return {
         isInteractive: false,
         reason: "disabled"
