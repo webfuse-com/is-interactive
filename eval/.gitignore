@@ -1,0 +1,6 @@
+.sites/
+
+__pycache__/
+
+results/
+logs/
