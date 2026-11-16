@@ -1,6 +1,5 @@
 import { readFile } from "fs/promises";
 import { join } from "path";
-import { deepEqual } from "assert";
 
 import puppeteer from "puppeteer";
 
@@ -22,7 +21,7 @@ const browser = await puppeteer.launch({
 const page = (await browser.pages())[0];
 
 await page.evaluateOnNewDocument(
-    (await readFile(join(import.meta.dirname, "../dist/api.browser.js"))).toString()
+    (await readFile(join(import.meta.dirname, "../dist.browser/is-interactive.js"))).toString()
 );
 
 await page.goto(URL, {

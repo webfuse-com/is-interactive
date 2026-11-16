@@ -1,7 +1,7 @@
 {
 	"compilerOptions": {
 		"rootDir": "./src",
-		"outDir": "./dist/types",
+		"outDir": "./dist.lib/types",
 		"declaration": true,
 		"emitDeclarationOnly": true,
 		"allowImportingTsExtensions": true,
