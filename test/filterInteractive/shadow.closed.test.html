@@ -1,0 +1,8 @@
+...
+<div id="TARGET">
+    <div id="HOST"></div>
+    <script>
+        document.querySelector("#HOST").attachShadow({ mode: "closed" }).innerHTML =
+            "<button>Click here</button><button hidden>Click here</button>";
+    </script>
+</div>

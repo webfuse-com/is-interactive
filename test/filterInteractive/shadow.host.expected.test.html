@@ -1,0 +1,16 @@
+<div id="TARGET">
+    <custom-host @click="open" :data-state="idle">
+        <template shadowrootmode="open" shadowrootserializable="">
+            <button>
+                Click here
+            </button>
+        </template>
+    </custom-host>
+    <clonable-host>
+        <template shadowrootmode="open" shadowrootserializable="">
+            <button>
+                Click here
+            </button>
+        </template>
+    </clonable-host>
+</div>

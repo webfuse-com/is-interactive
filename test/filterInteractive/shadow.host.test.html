@@ -1,0 +1,17 @@
+...
+<div id="TARGET">
+    <template id="ATTRIBUTE_SOURCE">
+        <custom-host @click="open" :data-state="idle"></custom-host>
+    </template>
+    <clonable-host>
+        <template shadowrootmode="open" shadowrootclonable>
+            <button>Click here</button>
+        </template>
+    </clonable-host>
+    <script>
+        const host = document.querySelector("#ATTRIBUTE_SOURCE").content.firstElementChild.cloneNode();
+
+        host.attachShadow({ mode: "open" }).innerHTML = "<button>Click here</button>";
+        document.querySelector("#ATTRIBUTE_SOURCE").replaceWith(host);
+    </script>
+</div>

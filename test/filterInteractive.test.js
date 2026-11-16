@@ -45,30 +45,109 @@ const TESTS = [
         }
     },
     {
-        name: "skip-parent.nested"
+        name: "skip-parent.nested",
+        checks: { transparent: true }
     },
     {
-        name: "skip-parent.rescue"
+        name: "skip-parent.rescue",
+        checks: { transparent: true }
     },
     {
-        name: "skip-parent.slot"
+        name: "skip-parent.slot",
+        checks: { transparent: true }
     },
     {
-        name: "skip-parent.unclickable"
+        name: "skip-parent.unclickable",
+        checks: { transparent: true }
     },
     {
         name: "visibility"
     },
     {
         name: "skip-parent.override",
+        checks: { transparent: true },
         elementOverrideChecks: {
             "div": {
-                unrendered: false
+                transparent: false
             },
             "button": {
-                unrendered: true
+                transparent: true
             }
         }
+    },
+    {
+        name: "transparent"
+    },
+    {
+        name: "transparent.modal",
+        checks: { transparent: true }
+    },
+    {
+        name: "styled-controls",
+        defaultElementOverrideChecks: true
+    },
+    {
+        name: "frame"
+    },
+    {
+        name: "shadow.closed"
+    },
+    {
+        name: "root.hidden"
+    },
+    {
+        name: "sticky"
+    },
+    {
+        name: "scrolled.container",
+        checks: { offScrolled: false }
+    },
+    {
+        name: "unwrap"
+    },
+    {
+        name: "disabled"
+    },
+    {
+        name: "disabled.root"
+    },
+    {
+        name: "disabled.slot"
+    },
+    {
+        name: "hidden-input",
+        checks: { transparent: true },
+        defaultElementOverrideChecks: true
+    },
+    {
+        name: "inert.modal"
+    },
+    {
+        name: "transparent.popover",
+        checks: { transparent: true }
+    },
+    {
+        name: "shadow.host"
+    },
+    {
+        name: "frame.filtered",
+        checks: { transparent: true }
+    },
+    // Filtered in place: as a copy
+    {
+        name: "document.in-place",
+        source: "document",
+        inPlace: true
+    },
+    {
+        name: "frame.in-place",
+        source: "frame",
+        inPlace: true
+    },
+    {
+        name: "disabled.in-place",
+        source: "disabled",
+        inPlace: true
     }
 ];
 
@@ -127,30 +206,33 @@ test("filterInteractive()", async () => {
     await Promise.all(
         TESTS
             .map(async reference => {
-                const testFileURL = `file://${join(import.meta.dirname, TEST_NAME, `${reference.name}.test.html`)
-                    }`;
+                const testFileURL = `file://${join(import.meta.dirname, TEST_NAME, `${reference.source ?? reference.name}.test.html`)}`;
 
-                const returnValue = await runBrowser(testFileURL, async elementOverrideChecks => {
+                const returnValue = await runBrowser(testFileURL, async (elementOverrideChecks, checks, defaultElementOverrideChecks, isInPlace) => {
                     const TARGET_ELEMENT_KEY = "TARGET";
 
                     try {
+                        const dom = (
+                            window[TARGET_ELEMENT_KEY]
+                            ?? document.querySelector(`#${TARGET_ELEMENT_KEY}`)
+                        )
+                            ?? document;
                         const filtered = window.IsInteractive.filterInteractive(
-                            (
-                                window[TARGET_ELEMENT_KEY]
-                                ?? document.querySelector(`#${TARGET_ELEMENT_KEY}`)
-                            )
-                                ?? document,
+                            dom,
                             {
                                 ariaHidden: true,
                                 offScrolled: true,
-                                offViewport: false
+                                offViewport: false,
+
+                                ...checks
                             },
-                            elementOverrideChecks ?? {   // per-element overrides
+                            defaultElementOverrideChecks ? undefined : elementOverrideChecks ?? {   // per-element overrides
                                 "input": {
                                     clipped: false,   // as default
                                     collapsed: false,   // as default
                                     invisible: false,   // as default
                                     occluded: false,    // as default
+                                    transparent: false, // as default
                                     unrendered: false,  // as default
                                     offScrolled: false,
                                 },
@@ -159,6 +241,7 @@ test("filterInteractive()", async () => {
                                     collapsed: false,   // as default
                                     invisible: false,   // as default
                                     occluded: false,    // as default
+                                    transparent: false, // as default
                                     unrendered: false,  // as default
                                     offScrolled: false,
                                 },
@@ -166,13 +249,31 @@ test("filterInteractive()", async () => {
                                     ariaHidden: false
                                 }
                             },
-                            null,
+                            isInPlace ? dom : null,
                             (element, reason) => console.debug(element, reason)
                         );
 
+                        if(isInPlace && (filtered !== ((dom === document) ? document.documentElement : dom))) {
+                            throw new Error("Filtered root is not the live root");
+                        }
+
+                        // Frame documents are filtered in place as well, yet not serialized along with the frame
+                        const snapshot = element => {
+                            const clone = element.cloneNode(true);
+                            const cloneFrames = clone.querySelectorAll("iframe, frame");
+
+                            element.querySelectorAll("iframe, frame")
+                                .forEach((frame, index) => {
+                                    frame.contentDocument?.documentElement
+                                        && cloneFrames[index].appendChild(snapshot(frame.contentDocument.documentElement));
+                                });
+
+                            return clone;
+                        };
+
                         const wrapper = document.createElement('div');
 
-                        wrapper.appendChild(filtered);
+                        wrapper.appendChild(isInPlace ? snapshot(filtered) : filtered);
 
                         return {
                             result: wrapper.getHTML({
@@ -184,7 +285,7 @@ test("filterInteractive()", async () => {
                             error: err?.message || String(err)
                         };
                     }
-                }, [ reference.elementOverrideChecks ?? null ]);
+                }, [ reference.elementOverrideChecks ?? null, reference.checks ?? {}, !!reference.defaultElementOverrideChecks, !!reference.inPlace ]);
 
                 if (returnValue.error) {
                     console.error(`\x1b[31m${returnValue.error}\x1b[0m`);
@@ -205,7 +306,7 @@ test("filterInteractive()", async () => {
                     normalizeHTML(actual),
                     normalizeHTML(
                         (await readFile(
-                            join(import.meta.dirname, TEST_NAME, `${reference.name}.expected.test.html`))
+                            join(import.meta.dirname, TEST_NAME, `${reference.source ?? reference.name}.expected.test.html`))
                         ).toString()
                     ),
                     "Invalid filtered DOM"

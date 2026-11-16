@@ -1,0 +1,15 @@
+...
+<div id="TARGET">
+    <iframe srcdoc="<button>Click here</button>" hidden></iframe>
+    <iframe srcdoc="<button>Click here</button>" style="opacity: 0;"></iframe>
+    <!-- fully covered -->
+    <div style="position: relative; width: 300px; height: 150px;">
+        <iframe srcdoc="<button>Click here</button>" style="border: 0;"></iframe>
+        <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: lime;"></div>
+    </div>
+    <!-- contents covered by the embedding document -->
+    <div style="position: relative; width: 300px; height: 150px;">
+        <iframe srcdoc="<button>Click here</button>"></iframe>
+        <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: aqua;"></div>
+    </div>
+</div>

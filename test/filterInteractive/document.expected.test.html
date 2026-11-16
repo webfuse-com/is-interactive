@@ -1,14 +1,32 @@
 <html>
+    <head>
+        <meta charset="urf-8">
+        <title>
+            Test
+        </title>
+        <style>
+            .reserve-space {
+                position: relative;
+                width: 200px;
+                height: 200px;
+            }
+        </style>
+    </head>
     <body>
         <header>
-            <section h="ariaHidden"></section>
+            <section h="ariaHidden">
+            </section>
         </header>
         <main>
-            <h1>Test</h1>
+            <h1>
+                Test
+            </h1>
             <section>
                 <span role="button" aria-hidden="true">
                     <div>
-                        <strong>Do not click here</strong>
+                        <strong>
+                            Do not click here
+                        </strong>
                     </div>
                 </span>
             </section>
@@ -17,69 +35,97 @@
                     <!-- excemption -->
                     <input type="text" style="margin: 300px;">
                     <select style="margin: 300px;">
-                        <option value="o-1">Option 1</option>
-                        <option value="o-2">Option 2</option>
+                        <option value="o-1">
+                            Option 1
+                        </option>
+                        <option value="o-2">
+                            Option 2
+                        </option>
                     </select>
                 </div>
             </section>
             <section h="collapsed" class="reserve-space">
-                <div></div>
+                <div>
+                </div>
                 <div>
                     <!-- excemption -->
                     <input type="text" style="position: absolute; margin: 0; padding: 0; width: 0; border: none; outline: none;">
                     <select style="position: absolute; margin: 0; padding: 0; width: 0; border: none; outline: none;">
-                        <option value="o-1">Option 1</option>
-                        <option value="o-2">Option 2</option>
+                        <option value="o-1">
+                            Option 1
+                        </option>
+                        <option value="o-2">
+                            Option 2
+                        </option>
                     </select>
                 </div>
             </section>
             <section h="disabled">
-                <div></div>
+                <fieldset disabled="">
+                </fieldset>
+                <div>
+                </div>
             </section>
             <section h="disconnected">
-                <div></div>
             </section>
             <section h="hidden" class="reserve-space">
-                <div></div>
-                <div></div>
-                <div></div>
             </section>
             <section h="inert">
             </section>
             <section h="invisible">
-                <div></div>
-                <div></div>
+                <div>
+                </div>
+                <div>
+                </div>
                 <div>
                     <!-- excemption -->
                     <input type="text" style="opacity: 0;">
                     <select style="opacity: 0;">
-                        <option value="o-1">Option 1</option>
-                        <option value="o-2">Option 2</option>
+                        <option value="o-1">
+                            Option 1
+                        </option>
+                        <option value="o-2">
+                            Option 2
+                        </option>
                     </select>
                 </div>
             </section>
             <section h="occluded">
                 <!-- fully -->
                 <div>
-                    <div style="position: absolute; top: 90px; left: 90px; width: 100px; height: 100px; background-color: lime;"></div>
+                    <div style="position: absolute; top: 90px; left: 90px; width: 100px; height: 100px; background-color: lime;">
+                    </div>
                     <!-- excemption -->
                     <input type="text" style="position: absolute; top: 90px; left: 90px; width: 10px; height: 10px; z-index: -1;">
                     <select style="position: absolute; top: 90px; left: 90px; width: 10px; height: 10px; z-index: -1;">
-                        <option value="o-1">Option 1</option>
-                        <option value="o-2">Option 2</option>
+                        <option value="o-1">
+                            Option 1
+                        </option>
+                        <option value="o-2">
+                            Option 2
+                        </option>
                     </select>
                 </div>
                 <!-- partially -->
                 <div>
-                    <button style="position: absolute; top: 100px; left: 100px; width: 50px; height: 25px;">Click here</button>
-                    <div style="position: absolute; top: 90px; left: 90px; width: 35px; height: 100px; background-color: aqua;"></div>
+                    <button style="position: absolute; top: 100px; left: 100px; width: 50px; height: 25px;">
+                        Click here
+                    </button>
+                    <div style="position: absolute; top: 90px; left: 90px; width: 35px; height: 100px; background-color: aqua;">
+                    </div>
                 </div>
             </section>
             <section h="unclickable">
-                <div></div>
+                <div>
+                </div>
                 <!-- recovered -->
                 <div style="pointer-events: none;">
-                    <button style="pointer-events: auto;">Click here</button>
+                    <button style="pointer-events: auto;">
+                        Click here
+                        <span style="pointer-events: none;">
+                            !
+                        </span>
+                    </button>
                 </div>
             </section>
             <section h="modalBlocked">
@@ -87,13 +133,19 @@
             </section>
             <section>
                 <select>
-                    <option value="o-1">Option 1</option>
-                    <option value="o-2">Option 2</option>
+                    <option value="o-1">
+                        Option 1
+                    </option>
+                    <option value="o-2">
+                        Option 2
+                    </option>
                 </select>
             </section>
         </main>
         <footer>
-            <span>2026</span>
+            <span>
+                2026
+            </span>
         </footer>
     </body>
 </html>
