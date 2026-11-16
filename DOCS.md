@@ -17,7 +17,7 @@ import { checkInteractivity, filterInteractive } from "@webfuse-com/is-interacti
 #### Browser
 
 ``` html
-<script src="dist/api.browser.js"></script>
+<script src="dist.browser/is-interactive.js"></script>
 ```
 
 > The browser bundle exposes the API via the global `window.IsInteractive`.
@@ -42,7 +42,7 @@ function checkInteractivity(
 | :- | :- | :- |
 | `element` | Element to check. Anything other than an element node yields reason `notElement`. | `Element` |
 | `checks` | Checks to perform; omitted checks use their defaults (see [Checks](#checks)). | `Partial<InteractivityChecks>` |
-| `options.skipParentChecks` | Skip the ancestor walks of the checks whose failure is inherited from ancestors (`hidden`, `inert`, `ariaHidden`, `unrendered`): only the element itself is checked. Use it when the ancestors are known to pass already. Conditions that depend on the direct parent's state (unassigned slot content, closed `<details>`) are still checked. | `boolean`; default `false` |
+| `options.skipParentChecks` | Skip the ancestor walks of the checks whose failure is inherited from ancestors (`hidden`, `inert`, `disabled`, `ariaHidden`, `unrendered`, `transparent`): only the element itself is checked. Use it when the ancestors are known to pass already. Conditions that depend on the direct parent's state (unassigned slot content, closed `<details>`) are still checked. | `boolean`; default `false` |
 
 #### Return Value
 
@@ -50,6 +50,7 @@ function checkInteractivity(
 type InteractivityResult = {
   isInteractive: boolean;
   reason?: "notElement" | keyof InteractivityChecks;
+  isContent?: boolean;
 }
 ```
 
@@ -57,6 +58,7 @@ type InteractivityResult = {
 | :- | :- |
 | `isInteractive` | Whether the element passed every enabled check. |
 | `reason` | The first failing check, in check order (see [Checks](#checks)); absent if interactive. |
+| `isContent` | Not interactive, yet still visible content of its surroundings (no control itself): pointer events pass through it (`unclickable`), or only its own ancestors or controls lie above it (`occluded`). |
 
 #### Examples
 
@@ -72,7 +74,7 @@ checkInteractivity(child, {}, { skipParentChecks: true });
 
 ### `filterInteractive()`
 
-Filter a DOM (sub)tree for interactive elements. The result is a copy that contains only interactive elements and the ancestors needed to keep them in place: a "surface" DOM.
+Filter a DOM (sub)tree for interactive elements. The result is a copy that contains only interactive elements and the ancestors needed to keep them in place: a "surface" DOM. Same-origin frames are filtered into, disabled controls are removed with their contents, and the text of removed content elements (`isContent`) is kept in place.
 
 ``` ts
 function filterInteractive(
@@ -88,26 +90,25 @@ function filterInteractive(
 
 | Parameter | Description | Range |
 | :- | :- | :- |
-| `dom` | Document or subtree to filter. A document is filtered from its root element. | `Document`, `Element` |
+| `dom` | Document or subtree to filter. A document is filtered from its root element, leaving `<head>` as is. | `Document`, `Element` |
 | `checks` | Checks to perform on every element; omitted checks use their defaults. | `Partial<InteractivityChecks>` |
 | `elementOverrideChecks` | Per-tag check overrides, keyed by tag name (case-insensitive). They apply to the element and, for cascading checks, to its descendants (see [Overrides](#overrides)). | object, `Map`; default: see below |
-| `virtualDOM` | Copy to filter in place instead of a fresh clone. Must mirror `dom` node by node; elements are paired by position. | `Document`, `Element`; default: a clone of `dom` |
+| `virtualDOM` | Copy to filter instead of a fresh clone. Must mirror `dom` node by node; elements are paired by position. Pass `dom` itself to filter the live DOM in place. | `Document`, `Element`; default: a clone of `dom` |
 | `onNonInteractive` | Called for every non-interactive element with its reason, in document order. Elements removed with a cascading ancestor are not visited. | function |
 
-The default `elementOverrideChecks` keeps styled form controls, which are often deliberately hidden or covered by custom UI that takes their clicks:
+The default `elementOverrideChecks` keeps styled form controls, which are often deliberately hidden or covered by custom UI that takes their clicks (`<input type="hidden">` excepted):
 
 ``` ts
 {
-  "input":  { clipped: false, collapsed: false, invisible: false, occluded: false, unrendered: false },
-  "select": { clipped: false, collapsed: false, invisible: false, occluded: false, unrendered: false }
+  "input":    { clipped: false, collapsed: false, hidden: false, invisible: false, occluded: false, transparent: false, unclickable: false, unrendered: false },
+  "select":   { clipped: false, collapsed: false, hidden: false, invisible: false, occluded: false, transparent: false, unclickable: false, unrendered: false },
+  "textarea": { clipped: false, collapsed: false, hidden: false, invisible: false, occluded: false, transparent: false, unclickable: false, unrendered: false }
 }
 ```
 
-> See [Limitations](#limitations): overrides passed as a `Map`, which includes this default, are currently not applied.
-
 #### Return Value
 
-The root of the filtered copy (for a document, its root element). Open shadow roots are copied as serialisable, so `element.getHTML({ serializableShadowRoots: true })` includes them. The root itself is always kept.
+The root of the filtered copy, as passed: for a document, its root element (`<html>`, with `<head>` kept as is), otherwise the element itself. Filtered in place, the live root. Open shadow roots are copied as serialisable, so `element.getHTML({ serializableShadowRoots: true })` includes them. The root itself is always kept.
 
 #### Examples
 
@@ -120,9 +121,21 @@ const reasons = new Map();
 const form = filterInteractive(document.querySelector("form"), {}, undefined, undefined,
   (element, reason) => reasons.set(element, reason));
 
+// In place: remove what is not interactive from the page itself
+filterInteractive(document, {}, undefined, document);
+
 // Own overrides: keep aria-hidden spans and their contents
 filterInteractive(document, { ariaHidden: true }, { span: { ariaHidden: false } });
 ```
+
+## Setup Functions
+
+Call ahead of page scripts. The browser bundle calls both on load.
+
+| Function | Description |
+| :- | :- |
+| `exposeClosedShadowRoots(): void` | Record closed shadow roots attached from now on, so they can be inspected. |
+| `observeScrollEvents(root?: EventTarget): void` | Listen for scroll events ahead of page listeners, to suppress those of temporary scrolling. Otherwise done on demand. |
 
 ## Checks
 
@@ -131,23 +144,25 @@ filterInteractive(document, { ariaHidden: true }, { span: { ariaHidden: false } 
 | Check | Fails when | Default | Cascades in `filterInteractive` |
 | :- | :- | :- | :- |
 | `disconnected` | The element is not connected to a document. | `true` | x |
-| `modalBlocked` | A modal dialog is open (also inside open shadow roots), and the element is not inside a modal dialog. | `true` | |
+| `modalBlocked` | A modal dialog is open (also inside open shadow roots), and the element is not inside the topmost one. | `true` | |
 | `hidden` | The element or a flat-tree ancestor has the `hidden` attribute and computes to `display: none`. | `true` | x |
 | `inert` | The element or a flat-tree ancestor is `inert`. | `true` | x |
-| `disabled` | The element matches `:disabled` (including through a disabled `<fieldset>`), or it or an ancestor has `aria-disabled="true"`. | `true` | |
+| `disabled` | The element or a flat-tree ancestor matches `:disabled` (including through a disabled `<fieldset>`). A disabled `<fieldset>` itself is not affected: its legend and non-control contents (e.g., links) remain operable. | `true` | x |
+| `ariaDisabled` | The element has `aria-disabled="true"`, or an ancestor has it that is focusable, or the element is focusable itself. | `false` | |
 | `ariaHidden` | The element or an ancestor has `aria-hidden="true"`. | `false` | x |
-| `unclickable` | The element computes to `pointer-events: none`. | `true` | |
+| `unclickable` | The element computes to `pointer-events: none`, and is not part of a control that receives the click instead (e.g., the label within a button). | `true` | |
 | `invisible` | The element computes to `visibility: hidden` or `collapse`. A descendant with `visibility: visible` is not affected. | `true` | |
-| `unrendered` | The element or a flat-tree ancestor computes to `display: none`, `opacity: 0` or `content-visibility: hidden`. Also: a light DOM child of a shadow host that is assigned to no slot, and content of a closed `<details>` other than its summary. | `true` | x |
-| `collapsed` | The element's box has zero width or height, and either clips its overflow or has no content but whitespace. | `true` | |
+| `unrendered` | The element or a flat-tree ancestor computes to `display: none`, or an ancestor to `content-visibility: hidden`. Also: SVG resources (e.g., within `<defs>`), a light DOM child of a shadow host that is assigned to no slot, and content of a closed `<details>` other than its summary. | `true` | x |
+| `transparent` | The element or a flat-tree ancestor computes to `opacity: 0`. Top layer elements (e.g., modal dialogs, popovers) are not affected by their ancestors. | `false` | x |
+| `collapsed` | The element's box has zero width or height, and either clips its overflow or renders no content of its own (`::before` and `::after` count, unrendered descendants do not). | `true` | |
 | `clipped` | The element lies entirely outside the visible box of an ancestor that clips overflow (respecting containing blocks), outside a scroll container's scrollable area, or outside the document (fixed elements: outside the viewport). | `true` | |
 | `offScrolled` | The element is in the scrollable area of a scroll container but currently scrolled out of its view. | `false` | |
 | `offViewport` | The element lies entirely outside the viewport. | `false` | |
-| `occluded` | Other elements cover the element entirely (see [Occlusion](#occlusion)). | `true` | |
+| `occluded` | Other elements cover the element entirely. Its own contents, its control (e.g., the button around it) and its label do not count. | `true` | |
 
 > For the options of a single-line `<select>`, the geometry checks (`collapsed` to `occluded`) use the `<select>` itself.
 
-> `offScrolled` and `offViewport` are off by default to consider the full document; enable them for a snapshot of what is currently in view. `ariaHidden` is off by default because it may only concern non-visual navigation.
+> `offScrolled` and `offViewport` are off by default to consider the full document; enable them for a snapshot of what is currently in view. `ariaHidden` is off by default because it may only concern non-visual navigation. `ariaDisabled` and `transparent` are off by default because such elements are still operable.
 
 ## Overrides
 
@@ -173,7 +188,7 @@ filterInteractive(document, {}, {
 | Flat tree | Ancestor walks, clipping and scrolling follow assigned slots, then shadow hosts. |
 | Filtering | Open shadow roots are traversed and copied (serialisable). |
 | Modal dialogs | Open modals inside open shadow roots block the rest of the page. |
-| Closed shadow roots | Cannot be inspected: their contents are not filtered, and content slotted into them is assessed as if placed in the host. Closed `<details>` are handled explicitly. |
+| Closed shadow roots | Inspected if attached after `exposeClosedShadowRoots()`. Otherwise, their contents are not filtered, and content slotted into them is assessed as if placed in the host. Closed `<details>` are handled explicitly. |
 
 ## Types
 
