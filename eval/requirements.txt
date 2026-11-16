@@ -1,0 +1,4 @@
+-r webarena/requirements.txt
+-e eval/webarena
+
+python-dotenv>=1.0
