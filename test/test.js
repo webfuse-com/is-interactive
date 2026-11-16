@@ -25,7 +25,6 @@ async function acquireBrowserSlot() {
         return;
     }
 
-    // Released slots are handed over directly
     await new Promise(resolve => pendingBrowserSlots.push(resolve));
 }
 
@@ -46,19 +45,6 @@ async function cleanupBrowsers() {
 
     activeBrowsers.clear();
 }
- 
-process.on("exit", cleanupBrowsers);
-process.on("SIGINT", async () => {
-    await cleanupBrowsers();
-
-    process.exit(2);
-});
-process.on("SIGTERM", async () => {
-    await cleanupBrowsers();
-
-    process.exit(2);
-});
-
 
 function wrapAssertion(cb, entry) {
     try {
@@ -80,6 +66,62 @@ function wrapAssertion(cb, entry) {
         console.error(`\x1b[2m${err.stack.split("\n").slice(1).join("\n")}\x1b[0m`);
     }
 }
+
+async function runBrowserInSlot(url, inPageCallback, inPageCallbackArgs = [], options = {}) {
+    const optionsWithDefaults = {
+        viewport: [ 800, 600 ],
+
+        ...options
+    };
+
+    const browser = await puppeteer.launch({
+        args: [
+            `--window-size=${optionsWithDefaults.viewport[0]},${optionsWithDefaults.viewport[1]}`,
+            '--allow-file-access-from-files',
+            '--disable-web-security'
+        ],
+        defaultViewport: null,
+        headless: HEADLESS
+    });
+
+    activeBrowsers.add(browser);
+
+    try {
+        const page = (await browser.pages())[0];
+
+        page.on("pageerror", err => console.error(err));
+
+        await page.evaluateOnNewDocument(
+            (await readFile(join(import.meta.dirname, "../dist.browser/is-interactive.js"))).toString()
+        );
+
+        await page.goto(url, {
+            waitUntil: "load"
+        });
+
+        const result = await page.evaluate(inPageCallback, ...inPageCallbackArgs);
+
+        !KEEPALIVE
+            && await new Promise(r => setTimeout(async () => {
+                await browser.close();
+                activeBrowsers.delete(browser);
+                r();
+            }, HEADLESS ? 0 : NO_HEADLESS_TIMEOUT));
+
+        return result;
+    } catch(err) {
+        try {
+            await browser.close();
+
+            activeBrowsers.delete(browser);
+        } catch (err) {
+            console.error(err);
+        }
+
+        throw err;
+    }
+}
+
 
 global.assertEqual = function assertEqual(a, b, message) {
     wrapAssertion(() => deepEqual(a, b, message), assertEqual);
@@ -119,57 +161,15 @@ global.runBrowser = async function(...args) {
     }
 }
 
-async function runBrowserInSlot(url, inPageCallback, inPageCallbackArgs = [], options = {}) {
-    const optionsWithDefaults = {
-        viewport: [ 800, 600 ],
 
-        ...options
-    };
+process.on("exit", cleanupBrowsers);
+process.on("SIGINT", async () => {
+    await cleanupBrowsers();
 
-    const browser = await puppeteer.launch({
-        args: [
-            `--window-size=${optionsWithDefaults.viewport[0]},${optionsWithDefaults.viewport[1]}`,
-            '--allow-file-access-from-files',
-            '--disable-web-security'
-        ],
-        defaultViewport: null,
-        headless: HEADLESS
-    });
+    process.exit(2);
+});
+process.on("SIGTERM", async () => {
+    await cleanupBrowsers();
 
-    activeBrowsers.add(browser);
-
-    try {
-        const page = (await browser.pages())[0];
-
-        page.on("pageerror", err => console.error(err));
-
-        await page.evaluateOnNewDocument(
-            (await readFile(join(import.meta.dirname, "../dist/api.browser.js"))).toString()
-        );
-
-        await page.goto(url, {
-            waitUntil: "load"
-        });
-
-        const result = await page.evaluate(inPageCallback, ...inPageCallbackArgs);
-
-        !KEEPALIVE
-            && await new Promise(r => setTimeout(async () => {
-                await browser.close();
-                activeBrowsers.delete(browser);
-                r();
-            }, HEADLESS ? 0 : NO_HEADLESS_TIMEOUT));
-
-        return result;
-    } catch(err) {
-        try {
-            await browser.close();
-
-            activeBrowsers.delete(browser);
-        } catch (err) {
-            console.error(err);
-        }
-
-        throw err;
-    }
-}
+    process.exit(2);
+});
