@@ -1,12 +1,56 @@
-import { resolveParent, scrollIntoViewSynchronously, type ScrollIntoViewPolicy } from "./util.scroll.js";
+import {
+    type Box,
+    callMethod,
+    closestComposed,
+    composedContains,
+    getEnclosingControl,
+    getOverflowChain,
+    getOwnerDocument,
+    getPaddingBox,
+    getParentElement,
+    getRect,
+    getSurfaceRect,
+    getTagName,
+    getViewportSize,
+    hasDistortedGeometry,
+    isActivatable,
+    isFixedToViewport,
+    isInTopLayer,
+    readProperty
+} from "./util.dom.js";
+import {
+    scrollIntoViewNatively,
+    scrollIntoViewSynchronously,
+    type ScrollIntoViewOutcome,
+    type ScrollIntoViewPolicy
+} from "./util.scroll.js";
 
 
-// left, top, right, bottom
-type Box = [ number, number, number, number ];
+/**
+ * What keeps an element from being hit: nothing (false), or something above it. That is "content" if the
+ * element still is part of what a user sees and operates there: only its own ancestors are drawn above it,
+ * or controls whose hit area extends across it (e.g., a link stretched across a card).
+ */
+export type Occlusion = false | "content" | "other";
+
+type Hit = 0 | 1 | 2;
+
+const Hit: { ELEMENT: Hit; SURFACE: Hit; OTHER: Hit; } = {
+    ELEMENT: 0,
+    // Covered by an ancestor, or by a control
+    SURFACE: 1,
+    OTHER: 2
+};
 
 const MIN_BOX_SIZE: number = 1;
-const SCROLL_OVERFLOW_VALUES: string[] = [ "auto", "scroll" ];
-const CONTAINER_POSITION_VALUES: string[] = [ "relative", "absolute", "fixed", "sticky" ];
+// Hit tests for elements that are no pointer target themselves: where they lie is settled at once
+const MAX_PASS_THROUGH_SAMPLES: number = 4;
+// Relative positions within covered boxes, spot-checked breadth-first
+const PROBE_POINTS: [ number, number ][] = [
+    [ 0, 0 ], [ 1, 0 ], [ 0, 1 ], [ 1, 1 ],
+    [ 0.5, 0 ], [ 0, 0.5 ], [ 1, 0.5 ], [ 0.5, 1 ],
+    [ 0.25, 0.25 ], [ 0.75, 0.25 ], [ 0.25, 0.75 ], [ 0.75, 0.75 ]
+];
 
 
 function createBox(left: number, top: number, right: number, bottom: number): Box | null {
@@ -39,10 +83,10 @@ function subtractBox(box: Box, cut: Box): Box[] {
 /**
  * Box presumably covered by an occluder hit at a point within a box.
  * Falls back to the quarter of the box around the point if the occluder geometry does not contain the point
- * (e.g., a ::backdrop hit reported as its dialog).
+ * (e.g., a ::backdrop hit reported as its dialog) or is not meaningful (an ancestor spanning the element).
  */
 function getCoveredBox(occluder: Element | null, x: number, y: number, box: Box): Box {
-    for(const rect of (occluder?.getClientRects() ?? [])) {
+    for(const rect of (occluder ? callMethod<DOMRectList>(occluder, "getClientRects") : [])) {
         if(x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) continue;
 
         const coveredBox: Box | null = intersectBoxes([ rect.left, rect.top, rect.right, rect.bottom ], box);
@@ -61,128 +105,215 @@ function getCoveredBox(occluder: Element | null, x: number, y: number, box: Box)
  * Area of the viewport that the element's scroll containers show (respecting containing blocks).
  */
 function getScrollContainerClipBox(element: Element, viewportBox: Box): Box | null {
+    const style: CSSStyleDeclaration = getComputedStyle(element);
+
     let clipBox: Box | null = viewportBox;
-    let position: string = getComputedStyle(element).position;
 
-    if(position === "fixed") return clipBox;
+    if(isFixedToViewport(element, style) || isInTopLayer(element)) return clipBox;
 
-    let needsContainingBlock: boolean = (position === "absolute");
+    for(const container of getOverflowChain(element, style).containers) {
+        if(!clipBox) break;
 
-    for(let ancestor: Element | null = resolveParent(element); ancestor && clipBox; ancestor = resolveParent(ancestor)) {
-        const style: CSSStyleDeclaration = getComputedStyle(ancestor);
+        if(!container.scrollsX && !container.scrollsY) continue;
 
-        position = style.position;
+        const box: Box = getPaddingBox(container, getRect(container.element));
 
-        if(needsContainingBlock && !CONTAINER_POSITION_VALUES.includes(position)) continue;
-
-        needsContainingBlock = (position === "absolute");
-
-        const scrollsX: boolean = SCROLL_OVERFLOW_VALUES.includes(style.overflowX);
-        const scrollsY: boolean = SCROLL_OVERFLOW_VALUES.includes(style.overflowY);
-
-        if(scrollsX || scrollsY) {
-            const ancestorRect: DOMRect = ancestor.getBoundingClientRect();
-            const left: number = ancestorRect.left + ancestor.clientLeft;
-            const top: number = ancestorRect.top + ancestor.clientTop;
-
-            clipBox = intersectBoxes(clipBox, [
-                scrollsX ? left : -Infinity,
-                scrollsY ? top : -Infinity,
-                scrollsX ? (left + ancestor.clientWidth) : Infinity,
-                scrollsY ? (top + ancestor.clientHeight) : Infinity
-            ]);
-        }
-
-        if(position === "fixed") break;
+        clipBox = intersectBoxes(clipBox, [
+            container.scrollsX ? box[0] : -Infinity,
+            container.scrollsY ? box[1] : -Infinity,
+            container.scrollsX ? box[2] : Infinity,
+            container.scrollsY ? box[3] : Infinity
+        ]);
     }
 
     return clipBox;
 }
 
-function composedContains(ancestor: Node, node: Node | null): boolean {
-    const visited: Set<Node> = new Set();
+/**
+ * Whether a point within a framed document shows through its frames, as far as it lies in view of their documents.
+ * A frame content hit says nothing about overlays of the embedding documents.
+ */
+function isExposedThroughFrames(targetDocument: Document, x: number, y: number): boolean {
+    let view: Window | null | undefined = readProperty<Window | null>(targetDocument, "defaultView");
 
-    while(node) {
-        if(node === ancestor) return true;
+    while(view) {
+        let frame: Element | null = null;
 
-        if(visited.has(node)) break;
+        try {
+            frame = view.frameElement;
+        } catch { /* cross-origin */ }
 
-        visited.add(node);
+        // Positions do not translate across a frame drawn other than laid out
+        if(!frame || hasDistortedGeometry(frame)) break;
 
-        // Slotted nodes render within their slot (flat tree)
-        const parent: Node | null = (node as Element).assignedSlot ?? node.parentNode;
+        const frameDocument: Document = getOwnerDocument(frame);
+        const frameRect: DOMRect = getRect(frame);
+        const frameStyle: CSSStyleDeclaration = getComputedStyle(frame);
+        const viewportSize: [ number, number ] = getViewportSize(frameDocument);
 
-        if(parent) {
-            node = parent;
+        x += frameRect.left + (readProperty<number>(frame, "clientLeft") as number) + (parseFloat(frameStyle.paddingLeft) || 0);
+        y += frameRect.top + (readProperty<number>(frame, "clientTop") as number) + (parseFloat(frameStyle.paddingTop) || 0);
 
-            continue;
-        }
+        if((x < 0) || (y < 0) || (x >= viewportSize[0]) || (y >= viewportSize[1])) break;
 
-        if((node as any).host instanceof Element) {
-            node = (node as any).host;
+        const frameRoot: Node = callMethod<Node>(frame, "getRootNode");
+        const root: Document | ShadowRoot = ("elementFromPoint" in frameRoot)
+            ? frameRoot as Document | ShadowRoot
+            : frameDocument;
 
-            continue;
-        }
+        if(callMethod<Element | null>(root, "elementFromPoint", x, y) !== frame) return false;
 
-        break;
+        view = readProperty<Window | null>(frameDocument, "defaultView");
     }
 
-    return false;
+    return true;
 }
 
-function isRelatedHit(element: Element, hitElement: Element | null): boolean {
-    return !!hitElement
-        && (
-            (hitElement === element)
-            || composedContains(element, hitElement)
-            || composedContains(hitElement, element)
-        );
+/**
+ * Whether a label and its control are concerned: either is operated through the other.
+ */
+function isLabelPair(element: Element, hitElement: Element): boolean {
+    const control: Element | null | undefined = (getTagName(element).toUpperCase() === "LABEL")
+        ? readProperty<Element | null>(element, "control")
+        : null;
+
+    if(control && composedContains(control, hitElement)) return true;
+
+    const hitLabel: Element | null = closestComposed(hitElement, (current: Element) => getTagName(current).toUpperCase() === "LABEL");
+
+    return !!hitLabel && (readProperty<Element | null>(hitLabel, "control") === element);
 }
 
 /**
  * Search the element's visible area for a hit, largest unresolved part first.
- * Occluder boxes are removed from the search area. Before concluding occlusion, their corners are spot-checked,
- * where non-rectangular or clipped occluders would let the element through.
+ * Occluder boxes are removed from the search area. Before concluding occlusion, they are spot-checked,
+ * where non-rectangular, transformed, or clipped occluders would let the element through.
+ *
+ * Other than the element itself, a hit is what operates it: anything within the control (the nearest ancestor
+ * that a click activates) which the element is mere content of, e.g., the icon above a visually hidden label
+ * of the same button. Passing through (an element that is no pointer target at all), that is the only hit.
  */
-function isElementOnHit(
+function probeElement(
     element: Element,
     rect: DOMRect,
     samples: number,
-    clipBox: Box
-): boolean {
-    const elementRoot: Node = element.getRootNode();
+    clipBox: Box,
+    passThroughControl: Element | null
+): Occlusion {
+    const ownerDocument: Document = getOwnerDocument(element);
+    const elementRoot: Node = callMethod<Node>(element, "getRootNode");
     // Hits retargeted to the element's tree, not to the outermost shadow host
-    const root: Document | ShadowRoot = (elementRoot instanceof ShadowRoot) ? elementRoot : document;
+    const root: Document | ShadowRoot = ("elementFromPoint" in elementRoot)
+        ? elementRoot as Document | ShadowRoot
+        : ownerDocument;
+    const isPassThrough: boolean = !!passThroughControl;
+
+    const hits: Map<string, Hit> = new Map();
+    const hitElements: Map<string, Element | null> = new Map();
+
+    let remainingHitTests: number = Math.max(1, Math.floor(isPassThrough ? Math.min(samples, MAX_PASS_THROUGH_SAMPLES) : samples));
+    let isOccludedByOther: boolean = false;
+    // Resolved once needed
+    let control: Element | null | undefined = passThroughControl ?? undefined;
+
+    // What it means to hit an element, wherever. Null for an ancestor, which depends on the point.
+    const relations: Map<Element, Hit | null> = new Map();
+
+    const relate = (hitElement: Element): Hit | null => {
+        if(isPassThrough) {
+            if(composedContains(control as Element, hitElement)) return Hit.ELEMENT;
+
+            return composedContains(hitElement, element) ? null : Hit.OTHER;
+        }
+
+        if(composedContains(element, hitElement)) return Hit.ELEMENT;
+
+        if(control === undefined) {
+            control = isActivatable(element) ? null : getEnclosingControl(getParentElement(element));
+        }
+
+        if(control && composedContains(control, hitElement)) return Hit.ELEMENT;
+
+        if(composedContains(hitElement, element)) return null;
+
+        if(isLabelPair(element, hitElement)) return Hit.ELEMENT;
+
+        // Something else. A control there operates in place of the element, which remains content beneath it.
+        return getEnclosingControl(hitElement) ? Hit.SURFACE : Hit.OTHER;
+    };
+
+    const classify = (hitElement: Element | null, x: number, y: number): Hit => {
+        if(!hitElement) return Hit.OTHER;
+
+        let relation: Hit | null | undefined = relations.get(hitElement);
+
+        if(relation === undefined) {
+            relation = relate(hitElement);
+
+            relations.set(hitElement, relation);
+        }
+
+        if(relation !== null) return relation;
+
+        // Beyond the control
+        if(isPassThrough) return Hit.OTHER;
+
+        // An ancestor is hit: either the element has no geometry at this very point (e.g., between the lines
+        // of wrapped text, or beside a sparse SVG shape), or the ancestor draws above the element
+        const isBeneath: boolean = !!(root as any).elementsFromPoint
+            && callMethod<Element[]>(root, "elementsFromPoint", x, y)
+                .some((stackedElement: Element) => (stackedElement !== hitElement) && composedContains(element, stackedElement));
+
+        if(!isBeneath) return Hit.ELEMENT;
+
+        // Above the element: operated instead of it. Mere content still belongs to what a click there activates.
+        return (!isActivatable(element) && getEnclosingControl(hitElement)) ? Hit.ELEMENT : Hit.SURFACE;
+    };
+
+    const hitTest = (x: number, y: number): Hit => {
+        const key: string = `${Math.round(x)},${Math.round(y)}`;
+
+        let hit: Hit | undefined = hits.get(key);
+
+        if(hit === undefined) {
+            remainingHitTests--;
+
+            const hitElement: Element | null = callMethod<Element | null>(root, "elementFromPoint", x, y);
+
+            hit = classify(hitElement, x, y);
+
+            // Occluders with a geometry of their own to remove from the search area (ancestors span the element)
+            hitElements.set(key, (hitElement && (hit !== Hit.ELEMENT) && (relations.get(hitElement) !== null)) ? hitElement : null);
+
+            if((hit === Hit.ELEMENT) && !isExposedThroughFrames(ownerDocument, x, y)) {
+                hit = Hit.OTHER;
+            }
+
+            hits.set(key, hit);
+        }
+
+        isOccludedByOther = isOccludedByOther || (hit === Hit.OTHER);
+
+        return hit;
+    };
 
     const centerX: number = rect.left + rect.width / 2;
     const centerY: number = rect.top + rect.height / 2;
 
     if((rect.width < MIN_BOX_SIZE) || (rect.height < MIN_BOX_SIZE)) {
-        return (centerX >= clipBox[0]) && (centerY >= clipBox[1]) && (centerX < clipBox[2]) && (centerY < clipBox[3])
-            && isRelatedHit(element, root.elementFromPoint(centerX, centerY));
+        if((centerX < clipBox[0]) || (centerY < clipBox[1]) || (centerX >= clipBox[2]) || (centerY >= clipBox[3])) return "other";
+
+        const hit: Hit = hitTest(centerX, centerY);
+
+        return (hit === Hit.ELEMENT) ? false : ((hit === Hit.SURFACE) ? "content" : "other");
     }
 
     const visibleBox: Box | null = intersectBoxes([ rect.left, rect.top, rect.right, rect.bottom ], clipBox);
 
-    if(!visibleBox) return false;
+    if(!visibleBox) return "other";
 
     const boxes: Box[] = [ visibleBox ];
     const coveredBoxes: Box[] = [];
-    const hits: Map<string, Element | null> = new Map();
-
-    let remainingHitTests: number = Math.max(1, Math.floor(samples));
-
-    const hitTest = (x: number, y: number): Element | null => {
-        const key: string = `${Math.round(x)},${Math.round(y)}`;
-
-        if(!hits.has(key)) {
-            remainingHitTests--;
-
-            hits.set(key, root.elementFromPoint(x, y));
-        }
-
-        return hits.get(key) ?? null;
-    };
 
     while(boxes.length && (remainingHitTests > 0)) {
         boxes.sort((a: Box, b: Box) => getBoxArea(b) - getBoxArea(a));
@@ -191,63 +322,79 @@ function isElementOnHit(
         const x: number = (box[0] + box[2]) / 2;
         const y: number = (box[1] + box[3]) / 2;
 
-        const hitElement: Element | null = hitTest(x, y);
+        if(hitTest(x, y) === Hit.ELEMENT) return false;
 
-        if(isRelatedHit(element, hitElement)) return true;
-
-        const coveredBox: Box = getCoveredBox(hitElement, x, y, box);
+        const coveredBox: Box = getCoveredBox(hitElements.get(`${Math.round(x)},${Math.round(y)}`) ?? null, x, y, box);
 
         coveredBoxes.push(coveredBox);
         boxes.push(...subtractBox(box, coveredBox));
     }
 
-    for(const coveredBox of coveredBoxes) {
-        if(((coveredBox[2] - coveredBox[0]) < 2) || ((coveredBox[3] - coveredBox[1]) < 2)) continue;
+    probing: for(const point of (isPassThrough ? [] : PROBE_POINTS)) {
+        for(const coveredBox of coveredBoxes) {
+            const width: number = coveredBox[2] - coveredBox[0] - 2;
+            const height: number = coveredBox[3] - coveredBox[1] - 2;
 
-        const corners: [ number, number ][] = [
-            [ coveredBox[0] + 1, coveredBox[1] + 1 ],
-            [ coveredBox[2] - 1, coveredBox[1] + 1 ],
-            [ coveredBox[0] + 1, coveredBox[3] - 1 ],
-            [ coveredBox[2] - 1, coveredBox[3] - 1 ]
-        ];
+            if((width < 0) || (height < 0)) continue;
 
-        for(const corner of corners) {
-            if(remainingHitTests <= 0) return false;
+            if(remainingHitTests <= 0) break probing;
 
-            if(isRelatedHit(element, hitTest(corner[0], corner[1]))) return true;
+            if(hitTest(coveredBox[0] + 1 + point[0] * width, coveredBox[1] + 1 + point[1] * height) === Hit.ELEMENT) return false;
         }
     }
 
-    return false;
+    return isOccludedByOther ? "other" : "content";
 }
 
 
 export function isElementOccluded(
     element: Element,
     samples: number,
-    scrollPolicy: ScrollIntoViewPolicy = { containers: true, viewport: true }
-): boolean {
-    const viewportWidth: number = window.innerWidth || document.documentElement.clientWidth;
-    const viewportHeight: number = window.innerHeight || document.documentElement.clientHeight;
+    scrollPolicy: ScrollIntoViewPolicy = { containers: true, viewport: true },
+    passThroughControl: Element | null = null
+): Occlusion {
+    const viewportSize: [ number, number ] = getViewportSize(getOwnerDocument(element));
+    const viewportBox: Box = [ 0, 0, viewportSize[0], viewportSize[1] ];
 
-    const scrollRestoreCbs: (() => void)[] = scrollIntoViewSynchronously(element, scrollPolicy);
+    const scrollRestoreCbs: (() => void)[] = [];
+    const scrollOutcome: ScrollIntoViewOutcome = { isIncomplete: false };
 
-    let isOccluded: boolean = false;
+    let occlusion: Occlusion = "other";
 
     try {
-        const rect: DOMRect = element.getBoundingClientRect();
-        const viewportBox: Box = [ 0, 0, viewportWidth, viewportHeight ];
-        // Not scrolled into view within its containers: only the part they show can be hit
-        const clipBox: Box | null = scrollPolicy.containers
-            ? viewportBox
-            : getScrollContainerClipBox(element, viewportBox);
+        // Retry centered within every scrollport: overlays may cover the element where it is.
+        // Eventually, retry as the browser itself scrolls to the element, if that differs.
+        for(const attempt of [ "geometric", "centered", "native" ]) {
+            if(attempt === "native") {
+                const restoreCbs: (() => void)[] | null = scrollIntoViewNatively(element, scrollPolicy);
 
-        isOccluded = !clipBox || !isElementOnHit(element, rect, samples, clipBox);
+                if(!restoreCbs) break;
+
+                scrollRestoreCbs.push(...restoreCbs);
+            } else {
+                const scrollCount: number = scrollRestoreCbs.length;
+
+                scrollRestoreCbs.push(...scrollIntoViewSynchronously(element, scrollPolicy, attempt === "centered", scrollOutcome));
+
+                if((attempt === "centered") && (scrollRestoreCbs.length === scrollCount)) continue;
+            }
+
+            const rect: DOMRect = getSurfaceRect(element);
+            // Not scrolled into view within its containers: only the part they show can be hit
+            const clipBox: Box | null = scrollPolicy.containers
+                ? viewportBox
+                : getScrollContainerClipBox(element, viewportBox);
+
+            occlusion = clipBox ? probeElement(element, rect, samples, clipBox, passThroughControl) : "other";
+
+            if(!occlusion) break;
+        }
     } finally {
         for(let index: number = scrollRestoreCbs.length - 1; index >= 0; index--) {
-            scrollRestoreCbs[index]();
+            (scrollRestoreCbs[index] as () => void)();
         }
     }
 
-    return isOccluded;
+    // Could not be scrolled to where it would show: not known to be occluded
+    return scrollOutcome.isIncomplete ? false : occlusion;
 }
