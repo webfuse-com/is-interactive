@@ -18,7 +18,21 @@
     "test:filterInteractive": "node ./test/filterInteractive.test.js",
     "test:scrollEvents": "node ./test/scrollEvents.test.js",
     "test": "npm run test:checkInteractivity && npm run test:filterInteractive && npm run test:scrollEvents",
-    "debug": "node ./debug/debug.js"
+    "debug": "node ./debug/debug.js",
+    "eval:agent": "python3.10 eval/agent/agent.proxy.py",
+    "eval:webarena:install": "bash eval/install-webarena.sh",
+    "eval:webarena:sites:start": "python3.10 eval/eval_webarena/sites.py start --incus webarena",
+    "eval:webarena:sites:stop": "python3.10 eval/eval_webarena/sites.py stop --incus webarena",
+    "eval:webarena:sites:reset": "python3.10 eval/eval_webarena/sites.py reset --incus webarena",
+    "eval:webarena:sites:status": "python3.10 eval/eval_webarena/sites.py status --incus webarena",
+    "eval:webarena:run": "PYTHONWARNINGS=ignore PYTHONPATH=eval/eval_webarena python3.10 -m eval",
+    "eval:webarena:_start": "concurrently --kill-others --success first --names agent,eval --passthrough-arguments \"npm:eval:agent\" \"npm:eval:webarena:run -- {@}\" --",
+    "eval:webarena:dom": "npm run eval:webarena:_start -- --agent eval/agent/subjects/dom.js,eval/agent/agent.js --name dom",
+    "eval:webarena:dom:single": "npm run eval:webarena:dom -- --split 1 --verbose",
+    "eval:webarena:dom-interactive-only": "npm run eval:webarena:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-interactive-only.js,eval/agent/agent.js --name dom-interactive-only",
+    "eval:webarena:dom-interactive-only:single": "npm run eval:webarena:dom-interactive-only -- --split 1 --verbose",
+    "eval:webarena": "npm run eval:webarena:dom && npm run eval:webarena:dom-interactive-only",
+    "eval:webarena:_summarize": "PYTHONPATH=eval/eval_webarena python3.10 -m _summarize --date"
   },
   "repository": {
     "type": "git",
