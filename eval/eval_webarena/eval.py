@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import queue
@@ -12,6 +13,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+
 from util import parse_flag, parse_option, echo
 
 from playwright.sync_api import sync_playwright
@@ -32,6 +34,9 @@ _VIEWPORT = {
     "height": 720
 }
 _TASK_COUNT = 812
+# Time for an input target to become actionable (visible, stable, enabled, not covered)
+_INPUT_TIMEOUT_MS = 5000
+_TYPE_DELAY_MS = 20
 _AGENT_STARTER = (_HERE / "agent.starter.js").read_text()
 
 create_stop_action = get_site_comb_from_filepath = evaluator_router = None
@@ -131,16 +136,55 @@ def _fresh_config(task_id: int) -> tuple:
 
     return config, path
 
-def _normalize(result) -> tuple:
-    """Reported result -> (answer, agent error message or None)."""
-    if isinstance(result, dict):
-        if result.get("error"):
-            return f"ERROR: {result['error']}", str(result["error"])  # like run.py's error stop action
-        return str(result.get("answer") or ""), None
-    if result is None:
-        return "", None
+# Error kinds that the subject (i.e., its snapshot) causes rather than the harness: they count as failures
+_SUBJECT_ERROR_KINDS = { "contextOverflow" }
 
-    return str(result), None
+
+def _perform_input(frame, request: dict) -> None:
+    """Trusted input as requested by the agent (see __eval_input in agent.js)."""
+    op = request["op"]
+
+    if op == "press" and not request.get("selector"):
+        frame.page.keyboard.press(request["key"])
+
+        return
+
+    target = frame.locator(request["selector"]).first
+
+    if op == "click":
+        target.click(timeout=_INPUT_TIMEOUT_MS)
+    elif op == "check":
+        target.set_checked(bool(request["checked"]), timeout=_INPUT_TIMEOUT_MS)
+    elif op == "select":
+        target.select_option(index=int(request["index"]), timeout=_INPUT_TIMEOUT_MS)
+    elif op == "fill":
+        target.fill(request["text"], timeout=_INPUT_TIMEOUT_MS)
+    elif op == "type":  # key by key: autocompletes and pickers often react to key events while typing
+        target.fill("", timeout=_INPUT_TIMEOUT_MS)
+        target.type(request["text"], delay=_TYPE_DELAY_MS, timeout=_INPUT_TIMEOUT_MS)
+    elif op == "press":
+        target.press(request["key"], timeout=_INPUT_TIMEOUT_MS)
+    else:
+        raise ValueError(f"Unknown input operation '{op}'")
+
+def _input_error(err: Exception) -> str:
+    """First line of a Playwright error, e.g., 'Timeout 5000ms exceeded.' plus why (covered, hidden, ...)."""
+    lines = [ line.strip() for line in str(err).strip().splitlines() if line.strip() ]
+    reasons = [ line for line in lines if any(word in line for word in
+                ("intercepts pointer events", "not visible", "not enabled", "not editable", "not stable", "outside")) ]
+
+    return "; ".join([ lines[0] if lines else repr(err), *reasons[-1:] ])
+
+def _normalize(result) -> tuple:
+    """Reported result -> (answer, agent error message or None, agent error kind or None)."""
+    if isinstance(result, dict):
+        if result.get("error"):  # like run.py's error stop action
+            return f"ERROR: {result['error']}", str(result["error"]), result.get("errorKind") or "agent"
+        return str(result.get("answer") or ""), None, None
+    if result is None:
+        return "", None, None
+
+    return str(result), None, None
 
 def _run_task(pw, task_id: int, agent_src: str, trace_dir) -> dict:
     config, config_path = _fresh_config(task_id)
@@ -188,6 +232,21 @@ def _run_task(pw, task_id: int, agent_src: str, trace_dir) -> dict:
             { "index": i, "url": p.url, "active": p is tabs["active"] } for i, p in enumerate(context.pages)
         ])
         context.expose_binding("__eval_focus", on_focus)
+
+        # Trusted input: requests are queued by the binding and performed by the loop below, since Playwright cannot
+        # be driven from within a binding callback.
+        input_ids = itertools.count(1)
+        input_queue: list = []
+        input_results: dict = {}
+
+        def on_input(source, request_json):
+            input_id = next(input_ids)
+            input_queue.append((input_id, source["frame"], json.loads(request_json)))
+
+            return input_id
+
+        context.expose_binding("__eval_input", on_input)
+        context.expose_binding("__eval_input_result", lambda source, input_id: input_results.pop(input_id, None))
         context.add_init_script(_AGENT_STARTER.replace("__INTENT__", json.dumps(config["intent"])))
 
         # The agent bundle, unchanged, as a classic script at global scope in every page and frame.
@@ -218,18 +277,25 @@ def _run_task(pw, task_id: int, agent_src: str, trace_dir) -> dict:
         timeout = float(parse_option("--timeout") or _DEFAULT_TIMEOUT)
         while "result" not in reported and time.time() - t0 < timeout and context.pages:
             try:
-                context.pages[0].wait_for_timeout(250)  # pumps Playwright events (binding calls)
+                context.pages[0].wait_for_timeout(50)  # pumps Playwright events (binding calls)
                 if tabs.pop("front", None):
                     tabs["active"].bring_to_front()
             except Exception:
                 pass
+            while input_queue:
+                input_id, frame, request = input_queue.pop(0)
+                try:
+                    _perform_input(frame, request)
+                    input_results[input_id] = "{}"
+                except Exception as err:
+                    input_results[input_id] = json.dumps({ "error": _input_error(err) })
         latency = (time.time() - t0) * 1000
 
         # Freeze the agent: it must not run on pages the evaluator (re)loads.
         context.add_init_script("window.__WEBARENA_EVAL__ = true;")
         timed_out = "result" not in reported
         response = reported.get("result")
-        answer, agent_error = ("Early stop: timeout", None) if timed_out else _normalize(response)
+        answer, agent_error, agent_error_kind = ("Early stop: timeout", None, None) if timed_out else _normalize(response)
         page = reported.get("page") or (context.pages[-1] if context.pages else context.new_page())
         final_url = page.url  # before evaluation: program_html checks may navigate the page
 
@@ -246,7 +312,7 @@ def _run_task(pw, task_id: int, agent_src: str, trace_dir) -> dict:
     finally:
         browser.close()
 
-    error_kind = "timeout" if timed_out else "agent" if agent_error else None
+    error_kind = "timeout" if timed_out else agent_error_kind
 
     return {
         "id": task_id,
@@ -255,7 +321,7 @@ def _run_task(pw, task_id: int, agent_src: str, trace_dir) -> dict:
         "answer": answer,
         "finalUrl": final_url,
         "success": score == 1,
-        "error": error_kind is not None,
+        "error": error_kind is not None and error_kind not in _SUBJECT_ERROR_KINDS,
         "errorKind": error_kind,
         "latency": latency,
     }
@@ -344,6 +410,8 @@ def run_evaluation() -> None:
                         "errorKind": "fatal", "errorMessage": repr(err), "latency": None,
                     }
                 echo(f"  ({task_id}) -> {'success' if result['success'] else result['errorKind'] or 'failure'}", always=True)
+                if result["errorKind"] == "requestTooLarge":
+                    print(f"[harness] {task_id}: the API gateway rejected a request for its size; the result is invalid")
                 save(result)
 
     def run_queue(task_ids: list, workers: int) -> None:

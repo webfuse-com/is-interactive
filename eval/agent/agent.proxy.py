@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from llm_adapter import OpenAIAdapter
+from llm_adapter import ContextOverflow, OpenAIAdapter, RequestTooLarge
 
 
 _ROOT = Path(__file__).resolve().parent.parent.parent
@@ -28,7 +28,7 @@ _RESPONSE_SCHEMA = {
                 "properties": {
                     "description": { "type": "string" },
                     "action": { "type": "string", "enum": [ "click", "select", "type", "keyPress", "switchTab" ] },
-                    "targetID": { "type": "integer" },
+                    "targetID": { "type": [ "integer", "null" ] },
                     "data": { "type": [ "string", "null" ] },
                 },
                 "required": [ "description", "targetID", "action", "data" ],
@@ -55,6 +55,7 @@ def _make_adapter() -> OpenAIAdapter:
 ADAPTER = _make_adapter()
 
 _sessions: dict = {}
+_pending_answers: dict = {}
 _lock = threading.Lock()
 
 
@@ -76,6 +77,14 @@ def step(session: str, intent: str, snapshot: dict, error: str = None) -> dict:
 
     with _lock:
         history = _sessions.setdefault(session, [])
+        pending_answer = _pending_answers.pop(session, None)
+
+        # An answer given along with actions is final once these have been performed (the agent reports back from
+        # the resulting page, which may be a new one): no further model call
+        if pending_answer is not None and not error:
+            print(f"[{session[:8]}] {snapshot['url']} -> answer after actions: {json.dumps(pending_answer)}", flush=True)
+
+            return { "actions": [], "answer": pending_answer, "steps": list(history) }
 
         if len(history) >= _MAX_STEPS:
             return { "actions": [], "answer": "", "steps": list(history) }
@@ -95,6 +104,11 @@ def step(session: str, intent: str, snapshot: dict, error: str = None) -> dict:
             "html": snapshot["raw"],
             "actions": output["actions"]
         })
+
+        # Actions first, then the answer: the agent performs the actions and reports back
+        if output["answer"] is not None and output["actions"]:
+            _pending_answers[session] = output["answer"]
+            output = { **output, "answer": None }
 
         if output["answer"] is not None or not output["actions"]:
             output["steps"] = list(history)
@@ -129,6 +143,14 @@ class _Handler(BaseHTTPRequestHandler):
             output = step(data["session"], data["intent"], data["snapshot"], data.get("error"))
 
             self._send(200, output)
+        except ContextOverflow as err:
+            print(f"[proxy] context overflow: {err}", flush=True)
+
+            self._send(413, { "error": str(err), "kind": "contextOverflow" })
+        except RequestTooLarge as err:
+            print(f"[proxy] request too large: {err}", flush=True)
+
+            self._send(500, { "error": str(err), "kind": "requestTooLarge" })
         except (BrokenPipeError, ConnectionResetError):
             print(f"[proxy] client disconnected before the response", flush=True)
         except Exception as err:

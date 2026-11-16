@@ -66,6 +66,8 @@ def summarize(date: str) -> dict:
         summary[results_file.stem] = {
             **_rates(entries),
             "timeoutCases": sum(r["errorKind"] == "timeout" for r in entries),
+            "contextOverflowCases": sum(r["errorKind"] == "contextOverflow" for r in entries),
+            "requestTooLargeCases": sum(r["errorKind"] == "requestTooLarge" for r in entries),
             "meanLatency": _mean(sum(latencies), len(latencies)),
             "perSite": { site: _rates([ r for r in entries if site in r["sites"] ]) for site in sites },
             "snapshots": _snapshots(results_file.with_suffix(".snapshot.json")),

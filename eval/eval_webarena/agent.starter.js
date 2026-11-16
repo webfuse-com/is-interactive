@@ -23,7 +23,7 @@
             } catch (err) {
                 console.error(err);
 
-                report({ error: String((err && err.message) || err) });
+                report({ error: String((err && err.message) || err), errorKind: (err && err.kind) || null });
             }
 
             return;
