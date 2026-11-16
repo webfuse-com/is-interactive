@@ -1,0 +1,3 @@
+[submodule "eval/webarena"]
+	path = eval/webarena
+	url = https://github.com/web-arena-x/webarena
