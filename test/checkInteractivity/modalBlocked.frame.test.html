@@ -1,0 +1,7 @@
+...
+<section>
+    <iframe
+        srcdoc="<button id='TARGET'>Click here</button><dialog><h2>Modal</h2></dialog><script>document.querySelector('dialog').showModal();</script>"
+        onload="window.TARGET = this.contentDocument.querySelector('#TARGET');"
+    ></iframe>
+</section>

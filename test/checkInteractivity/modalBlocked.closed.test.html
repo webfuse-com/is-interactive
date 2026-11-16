@@ -1,0 +1,13 @@
+...
+<section>
+    <div>
+        <button id="TARGET">Click here</button>
+    </div>
+    <div id="HOST"></div>
+    <script>
+        const shadowRoot = document.querySelector("#HOST").attachShadow({ mode: "closed" });
+
+        shadowRoot.innerHTML = "<dialog><h2>Modal</h2></dialog>";
+        shadowRoot.querySelector("dialog").showModal();
+    </script>
+</section>

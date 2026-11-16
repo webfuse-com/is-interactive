@@ -8,6 +8,32 @@ import "./test.js";
 const TEST_NAME = "checkInteractivity";
 const TESTS = [
     {
+        name: "ariaDisabled",
+        check: "ariaDisabled",
+        expected: false
+    },
+    {
+        name: "ariaDisabled.parent",
+        check: "ariaDisabled",
+        expected: false,
+        variants: [
+            {
+                options: { skipParentChecks: true },
+                expected: false
+            }
+        ]
+    },
+    {
+        name: "ariaDisabled.slot",
+        check: "ariaDisabled",
+        expected: false
+    },
+    {
+        name: "ariaDisabled.unfocusable.true",
+        check: "ariaDisabled",
+        expected: true
+    },
+    {
         name: "ariaHidden",
         check: "ariaHidden",
         expected: false
@@ -69,6 +95,76 @@ const TESTS = [
         expected: false
     },
     {
+        name: "clipped.hidden.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.hidden.false",
+        check: "clipped",
+        expected: false
+    },
+    {
+        name: "clipped.inline.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.rtl.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.rtl.false",
+        check: "clipped",
+        expected: false
+    },
+    {
+        name: "clipped.reverse.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.viewport.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.fixed.transform.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.fixed.false",
+        check: "clipped",
+        expected: false
+    },
+    {
+        name: "clipped.display-contents.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.area.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.clip-margin.true",
+        check: "clipped",
+        expected: true
+    },
+    {
+        name: "clipped.clip-margin.false",
+        check: "clipped",
+        expected: false
+    },
+    {
+        name: "clipped.scaled.true",
+        check: "clipped",
+        expected: true
+    },
+    {
         name: "collapsed",
         check: "collapsed",
         expected: false
@@ -79,27 +175,22 @@ const TESTS = [
         expected: true
     },
     {
+        name: "collapsed.pseudo.true",
+        check: "collapsed",
+        expected: true
+    },
+    {
+        name: "collapsed.unrendered",
+        check: "collapsed",
+        expected: false
+    },
+    {
         name: "disabled",
         check: "disabled",
         expected: false
     },
     {
         name: "disabled.fieldset",
-        check: "disabled",
-        expected: false
-    },
-    {
-        name: "disabled.arbitrary",
-        check: "disabled",
-        expected: true
-    },
-    {
-        name: "disabled.slot",
-        check: "disabled",
-        expected: false
-    },
-    {
-        name: "disabled.parent",
         check: "disabled",
         expected: false,
         variants: [
@@ -108,6 +199,42 @@ const TESTS = [
                 expected: false
             }
         ]
+    },
+    {
+        name: "disabled.arbitrary",
+        check: "disabled",
+        expected: true
+    },
+    {
+        name: "disabled.aria.true",
+        check: "disabled",
+        expected: true
+    },
+    {
+        name: "disabled.button.contents",
+        check: "disabled",
+        expected: false,
+        variants: [
+            {
+                options: { skipParentChecks: true },
+                expected: true
+            }
+        ]
+    },
+    {
+        name: "disabled.optgroup",
+        check: "disabled",
+        expected: false
+    },
+    {
+        name: "disabled.fieldset.legend.true",
+        check: "disabled",
+        expected: true
+    },
+    {
+        name: "disabled.clobbered.true",
+        check: "disabled",
+        expected: true
     },
     {
         name: "disconnected",
@@ -144,6 +271,11 @@ const TESTS = [
                 expected: true
             }
         ]
+    },
+    {
+        name: "hidden.frame",
+        check: "hidden",
+        expected: false
     },
     {
         name: "inert",
@@ -213,9 +345,39 @@ const TESTS = [
         expected: false
     },
     {
+        name: "modalBlocked.closed",
+        check: "modalBlocked",
+        expected: false
+    },
+    {
+        name: "modalBlocked.frame",
+        check: "modalBlocked",
+        expected: false
+    },
+    {
+        name: "modalBlocked.clobbered",
+        check: "modalBlocked",
+        expected: false
+    },
+    {
+        name: "modalBlocked.nested",
+        check: "modalBlocked",
+        expected: false
+    },
+    {
+        name: "modalBlocked.nested.true",
+        check: "modalBlocked",
+        expected: true
+    },
+    {
         name: "notElement",
         check: "notElement",
         expected: false
+    },
+    {
+        name: "notElement.clobbered.true",
+        check: "notElement",
+        expected: true
     },
     {
         name: "occluded.false",
@@ -268,6 +430,57 @@ const TESTS = [
         expected: true
     },
     {
+        name: "occluded.clip-path.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.fixed.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.sticky.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.sticky.covered.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.sticky.container.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.smooth.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.frame.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.label.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.control.true",
+        check: "occluded",
+        expected: true
+    },
+    {
+        name: "occluded.surface",
+        check: "occluded",
+        expected: false,
+        isContent: true
+    },
+    {
         name: "occluded.viewport",
         check: "occluded",
         expected: true,
@@ -310,9 +523,52 @@ const TESTS = [
         expected: true
     },
     {
+        name: "transparent",
+        check: "transparent",
+        expected: false
+    },
+    {
+        name: "transparent.self",
+        check: "transparent",
+        expected: false,
+        variants: [
+            {
+                options: { skipParentChecks: true },
+                expected: false
+            }
+        ]
+    },
+    {
+        name: "transparent.parent",
+        check: "transparent",
+        expected: false,
+        variants: [
+            {
+                options: { skipParentChecks: true },
+                expected: true
+            }
+        ]
+    },
+    {
+        name: "transparent.slot",
+        check: "transparent",
+        expected: false
+    },
+    {
+        name: "transparent.modal.true",
+        check: "transparent",
+        expected: true
+    },
+    {
+        name: "transparent.popover.true",
+        check: "transparent",
+        expected: true
+    },
+    {
         name: "unclickable",
         check: "unclickable",
-        expected: false
+        expected: false,
+        isContent: false
     },
     {
         name: "unclickable.restore.true",
@@ -322,7 +578,31 @@ const TESTS = [
     {
         name: "unclickable.restore.false",
         check: "unclickable",
-        expected: false
+        expected: false,
+        isContent: false
+    },
+    {
+        name: "unclickable.control",
+        check: "unclickable",
+        expected: false,
+        isContent: false
+    },
+    {
+        name: "unclickable.control.true",
+        check: "unclickable",
+        expected: true
+    },
+    {
+        name: "unclickable.content",
+        check: "unclickable",
+        expected: false,
+        isContent: true
+    },
+    {
+        name: "unclickable.invisible",
+        check: "unclickable",
+        expected: false,
+        isContent: false
     },
     {
         name: "unrendered.display",
@@ -330,9 +610,9 @@ const TESTS = [
         expected: false
     },
     {
-        name: "unrendered.opacity",
+        name: "unrendered.opacity.true",
         check: "unrendered",
-        expected: false
+        expected: true
     },
     {
         name: "unrendered.slot",
@@ -389,7 +669,12 @@ const TESTS = [
         ]
     },
     {
-        name: "unrendered.self",
+        name: "unrendered.svg",
+        check: "unrendered",
+        expected: false
+    },
+    {
+        name: "unrendered.content-visibility",
         check: "unrendered",
         expected: false,
         variants: [
@@ -398,6 +683,21 @@ const TESTS = [
                 expected: false
             }
         ]
+    },
+    {
+        name: "unrendered.content-visibility.self.true",
+        check: "unrendered",
+        expected: true
+    },
+    {
+        name: "unrendered.area.true",
+        check: "unrendered",
+        expected: true
+    },
+    {
+        name: "unrendered.area.false",
+        check: "unrendered",
+        expected: false
     }
 ];
 
@@ -413,7 +713,8 @@ test("checkInteractivity()", async () => {
                 // Base case and variants (options, additionally enabled checks) share one page load
                 const cases = [
                     {
-                        expected: reference.expected
+                        expected: reference.expected,
+                        ...("isContent" in reference) ? { isContent: reference.isContent } : {}
                     },
                     ...(reference.variants ?? [])
                 ]
@@ -447,6 +748,8 @@ test("checkInteractivity()", async () => {
                                             unclickable: false,
                                             unrendered: false,
                                             ariaHidden: false,
+                                            ariaDisabled: false,
+                                            transparent: false,
                                             offScrolled: false,
                                             offViewport: false,
 
@@ -496,6 +799,13 @@ test("checkInteractivity()", async () => {
                                 actual.reason,
                                 reference.check,
                                 `${label}: Invalid failure reason: '${actual.reason}'`
+                            );
+
+                        ("isContent" in testCase)
+                            && assertEqual(
+                                !!actual.isContent,
+                                testCase.isContent,
+                                `${label}: Element is${!actual.isContent ? " not" : ""} content`
                             );
                     });
             })
