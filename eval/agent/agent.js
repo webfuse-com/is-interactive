@@ -202,11 +202,28 @@
         [ ...document.body.querySelectorAll("*") ]
             .forEach(element => element.setAttribute("data-id", String(++i)));
 
-        const html = window.AgentSnapshot.create();
         const template = document.createElement("template");
 
-        template.innerHTML = html;
+        template.innerHTML = window.AgentSnapshot.create();
 
+        // No comments and no redundant whitespace (except for preformatted text)
+        const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT);
+        const nodes = [];
+
+        while(walker.nextNode()) nodes.push(walker.currentNode);
+
+        for(const node of nodes) {
+            if(node.nodeType === Node.COMMENT_NODE) {
+                node.remove();
+            } else if(!node.parentElement?.closest("pre, textarea")) {
+                node.data = node.data.replace(/\s+/g, " ");
+
+                // A space between siblings may separate words
+                if(node.data === " " && (!node.previousSibling || !node.nextSibling)) node.remove();
+            }
+        }
+
+        const html = template.innerHTML;
         const tagged = template.content.querySelectorAll("[data-id]");
 
         for(let j = 0; j < tagged.length; j++) {
