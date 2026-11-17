@@ -19,6 +19,7 @@
     "test:scrollEvents": "node ./test/scrollEvents.test.js",
     "test": "npm run test:checkInteractivity && npm run test:filterInteractive && npm run test:scrollEvents",
     "debug": "node ./debug/debug.js",
+    "eval:diff": "PYTHONWARNINGS=ignore PYTHONPATH=eval/eval_diff python3.10 -m eval",
     "eval:agent": "python3.10 eval/agent/agent.proxy.py",
     "eval:webarena:install": "bash eval/install-webarena.sh",
     "eval:webarena:sites:start": "python3.10 eval/eval_webarena/sites.py start --incus webarena",

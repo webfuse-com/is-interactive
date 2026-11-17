@@ -23,3 +23,10 @@
 | `--trace` | Record Playwright traces. | – | – |
 | `--incus` | Define sites instance. | `<instance>` | `webarena` |
 | `--sites-host` | Define sites host. | `<host>` | Instance IP |
+
+#### Diff Options
+
+| Name | Description | Range | Default |
+| :- | :- | :- | :- |
+| `--urls` | Define URLs file. | `<path>` | `eval/eval_diff/urls.txt` |
+| `--threshold` | Define max. GUI snapshot diff ratio. | `<0..1>` | `0.01` |

@@ -43,8 +43,8 @@ def _snapshots(snapshot_file: Path) -> dict:
 
     return {
         "count": len(steps),
-        "chars": _sizes([ step["chars"] for step in steps ]),
-        "tokens": _sizes([ step["chars"] // 4 for step in steps ]),
+        "bytes": _sizes([ step["bytes"] for step in steps ]),
+        "tokens": _sizes([ step["bytes"] // 4 for step in steps ]),
     }
 
 

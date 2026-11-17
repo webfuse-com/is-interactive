@@ -100,7 +100,7 @@ def step(session: str, intent: str, snapshot: dict, error: str = None) -> dict:
     with _lock:
         history.append({
             "url": snapshot["url"],
-            "chars": len(snapshot["html"]),
+            "bytes": len(snapshot["html"]),
             "html": snapshot["raw"],
             "actions": output["actions"]
         })
