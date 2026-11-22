@@ -345,6 +345,7 @@ def run_evaluation() -> None:
     echo(f"Evaluating '{agent_path.name}' on {len(tasks)} WebArena tasks -> {results_dir}", always=True)
 
     t0 = time.time()
+    resumed = len(results)
 
     lock = threading.Lock()
 
@@ -361,6 +362,11 @@ def run_evaluation() -> None:
         with lock:
             results.append(result)
             snapshots.append({ "id": result["id"], "steps": steps })
+
+            status = "success" if result["success"] else result["errorKind"] or "failure"
+            echo(f"  [{len(results) - resumed}/{len(tasks)}, {round(time.time() - t0)}s] ({result['id']}) -> {status}",
+                 always=True)
+
             snapshot_file.write_text(json.dumps({ "results": snapshots }, indent=2))
             results_file.write_text(json.dumps({  # rewritten after every task
                 "agent": [ str(p) for p in agent_paths ],
@@ -381,7 +387,7 @@ def run_evaluation() -> None:
                 try:
                     result = _run_task(pw, task_id, agent_src, trace_dir)
                 except Exception as err:
-                    print(f"[fatal] {task_id}: {err!r}")
+                    print(f"[fatal] {task_id}: {err!r}", flush=True)
 
                     echo(traceback.format_exc())
 
@@ -391,10 +397,8 @@ def run_evaluation() -> None:
                         "errorKind": "fatal", "errorMessage": repr(err), "latency": None,
                     }
 
-                echo(f"  ({task_id}) -> {'success' if result['success'] else result['errorKind'] or 'failure'}", always=True)
-
                 if result["errorKind"] == "requestTooLarge":
-                    print(f"[harness] {task_id}: the API gateway rejected a request for its size; the result is invalid")
+                    print(f"[harness] {task_id}: the API gateway rejected a request for its size; the result is invalid", flush=True)
 
                 save(result)
 

@@ -20,4 +20,4 @@ def echo(message: str, always: bool = False) -> None:
     if not always and not parse_flag("--verbose"):
         return
 
-    print(f"\x1b[2m{message}\x1b[0m")
+    print(f"\x1b[2m{message}\x1b[0m", flush=True)  # stdout is a pipe under npm (concurrently): no line buffering
