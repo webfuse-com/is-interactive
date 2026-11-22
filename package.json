@@ -32,7 +32,8 @@
     "eval:webarena:dom:single": "npm run eval:webarena:dom -- --split 1 --verbose",
     "eval:webarena:dom-interactive-only": "npm run eval:webarena:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-interactive-only.js,eval/agent/agent.js --name dom-interactive-only",
     "eval:webarena:dom-interactive-only:single": "npm run eval:webarena:dom-interactive-only -- --split 1 --verbose",
-    "eval:webarena": "npm run eval:webarena:dom && npm run eval:webarena:dom-interactive-only",
+    "eval:webarena:dom-perceivable-only": "npm run eval:webarena:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-perceivable-only.js,eval/agent/agent.js --name dom-perceivable-only",
+    "eval:webarena:dom-perceivable-only:single": "npm run eval:webarena:dom-perceivable-only -- --split 1 --verbose",
     "eval:webarena:_summarize": "PYTHONPATH=eval/eval_webarena python3.10 -m _summarize --date"
   },
   "repository": {
