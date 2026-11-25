@@ -1,6 +1,5 @@
 import json
 import queue
-import re
 import sys
 import threading
 import time
@@ -14,7 +13,7 @@ from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "eval_shared"))
 
-from util import parse_flag, parse_option, echo
+from util import parse_flag, parse_option, echo, run_id
 
 
 _HERE = Path(__file__).resolve().parent
@@ -142,7 +141,7 @@ def run_evaluation() -> None:
 
     scripts = "\n;\n".join(p.read_text() for p in script_paths)
 
-    date_id = "-".join(re.split(r"[^\d]+", datetime.now().isoformat())[:-3])
+    date_id = run_id()
     results_dir = _RESULTS_DIR / date_id
     results_file = results_dir / f"{parse_option('--name') or script_paths[-1].stem}.json"
     results_dir.mkdir(parents=True, exist_ok=True)

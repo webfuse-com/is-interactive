@@ -1,7 +1,6 @@
 import json
 import os
 import queue
-import re
 import subprocess
 import sys
 import tempfile
@@ -19,7 +18,7 @@ import sites
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "eval_shared"))
 
-from util import parse_flag, parse_option, echo
+from util import parse_flag, parse_option, echo, run_id
 from trusted_input import TrustedInput
 
 
@@ -312,7 +311,7 @@ def run_evaluation() -> None:
     agent_src = "\n;\n".join(p.read_text() for p in agent_paths)
 
     resume = parse_option("--resume")
-    date_id = resume or "-".join(re.split(r"[^\d]+", datetime.now().isoformat())[:-3])
+    date_id = resume or run_id()
     results_dir = _RESULTS_DIR / date_id
     results_file = results_dir / f"{parse_option('--name') or agent_path.stem}.json"
     snapshot_file = results_file.with_suffix(".snapshot.json")

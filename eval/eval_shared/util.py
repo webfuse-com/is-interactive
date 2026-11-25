@@ -1,4 +1,5 @@
 import sys
+from datetime import datetime
 from typing import Optional
 
 
@@ -15,6 +16,10 @@ def parse_option(arg: str) -> Optional[str]:
         return None
 
     return _RAW_ARGS[i + 1] if i + 1 < len(_RAW_ARGS) else None
+
+def run_id() -> str:
+    """Results directory name for a run started now, e.g., 2026-11-25-14-03."""
+    return datetime.now().strftime("%Y-%m-%d-%H-%M")
 
 def echo(message: str, always: bool = False) -> None:
     if not always and not parse_flag("--verbose"):
