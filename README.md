@@ -73,6 +73,7 @@ type Checks = {
   offScrolled?: boolean;   // false
   offViewport?: boolean;   // false
 };
+
 type Options = {
   skipParentChecks?: boolean;  // false: skip checks inherited from parents ('hidden', 'inert', 'disabled', 'ariaHidden', 'unrendered', 'transparent'), e.g., when parents are checked already
 };
@@ -186,7 +187,7 @@ npm run eval:webarena:sites:<command>
 npm run eval:webarena:<subject> -- --verbose --no-headless --split 10,20 --workers 4 --resume
 ```
 
-> `<subject>` ∈ { `dom`, `dom-interactive-only` }
+> `<subject>` ∈ { `dom`, `dom-interactive-only`, `dom-perceivable-only` }
 
 ``` console
 npm run eval:webarena:_summarize -- <results-date>

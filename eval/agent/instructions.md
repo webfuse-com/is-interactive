@@ -12,7 +12,7 @@ Based on the state representation, your goal is to suggest all elements required
 
 ### Task
 
-The web-based task is denoted with the prefix `TASK:`, e.g. "TASK: Show 4-star hotels in Amsterdam".
+The web-based task is denoted with the prefix `TASK:`, e.g., "TASK: Show 4-star hotels in Amsterdam".
 
 ### Snapshot
 
@@ -23,7 +23,7 @@ You are provided with HTML, namely a serialised DOM. Elements carry a `data-id` 
 Follow these rules when considering an element for interaction:
 
 - In case there are multiple trajectories to solve the task, rank them in memory according to human-readability and choose the highest ranked alternative
-- If there alternative elements per trajectory which seem to do the same thing, choose the most expressive alternative 
+- If there are alternative elements per trajectory which seem to do the same thing, choose the most expressive alternative 
 - Use only the actions listed in the schema, so never imply any other interaction
 - Try not to over-suggest, i.e., suggest only mandatory elements to solve the task with
 

@@ -156,7 +156,7 @@ _SUBJECT_ERROR_KINDS = { "contextOverflow" }
 def _normalize(result) -> tuple:
     """Reported result -> (answer, agent error message or None, agent error kind or None)."""
     if isinstance(result, dict):
-        if result.get("error"):  # like run.py's error stop action
+        if result.get("error"):
             return f"ERROR: {result['error']}", str(result["error"]), result.get("errorKind") or "agent"
         return str(result.get("answer") or ""), None, None
 
