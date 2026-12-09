@@ -8,6 +8,8 @@
 
 ### Example
 
+> Get an idea of how it works: try the 🧪 **[Interactive Demo](./demo/demo.html)** in a local browser.
+
 ``` js
 import { checkInteractivity, filterInteractive } from "@webfuse-com/is-interactive";
 
@@ -104,14 +106,6 @@ import * as IsInteractive from "@webfuse-com/is-interactive";
 ### Shadow DOM
 
 Checks follow the rendered (flat) tree: slotted elements are assessed within their slot, and `filterInteractive` keeps open shadow roots in the virtual DOM. Closed shadow roots are inspected if attached after `exposeClosedShadowRoots()` (called by the browser bundle). Otherwise, their contents are not filtered, and content slotted into them is assessed as if placed in the host. Closed `<details>` are handled explicitly.
-
-### Demo
-
-Open [demo/demo.html](./demo/demo.html) in a browser (interactive demo, pun intended).
-
-<a href="./demo/demo.html">
-  <img width="830" src="./.github/demo-screenshot.png">
-</a>
 
 ### Experiments
 
