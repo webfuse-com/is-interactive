@@ -92,7 +92,7 @@ async function runBrowserInSlot(url, inPageCallback, inPageCallbackArgs = [], op
         page.on("pageerror", err => console.error(err));
 
         await page.evaluateOnNewDocument(
-            (await readFile(join(import.meta.dirname, "../dist.browser/is-interactive.js"))).toString()
+            (await readFile(join(import.meta.dirname, "../dist.browser/IxDOM.js"))).toString()
         );
 
         await page.goto(url, {

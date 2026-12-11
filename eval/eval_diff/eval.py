@@ -20,7 +20,7 @@ _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent.parent
 _URLS_FILE = _HERE / "urls.txt"
 _RESULTS_DIR = _HERE / "results"
-_DEFAULT_SCRIPTS = "dist.browser/is-interactive.js"
+_DEFAULT_SCRIPTS = "dist.browser/IxDOM.js"
 _DEFAULT_TIMEOUT = 60
 _SETTLE_MS = 2000
 _VIEWPORT = {
@@ -85,7 +85,7 @@ def _run_url(pw, index: int, url: str, scripts: str, out_dir: Path) -> dict:
         """)
 
         dom_snapshot_bytes = page.evaluate(
-            "() => window.IsInteractive.filterInteractive(document, undefined, undefined, document).length"
+            "() => window.IxDOM.filterInteractive(document, undefined, undefined, document).length"
         )
 
         page.wait_for_timeout(_SETTLE_MS)

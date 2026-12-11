@@ -1,8 +1,8 @@
-# Is Interactive?
+# IxDOM
 
-**Is Interactive?** provides versatile DOM element interactivity checks, for instance, to ground web agent actions or to create GUI-like DOM snapshots.
+**IxDOM** (Interactive DOM) evaluates DOM element interactivity and filters the DOM for interactive subtrees. For instance, to ground a web agent with DOM snapshots that approximate GUI snapshots.
 
-> *From within a web application, an element is considered interactive when it is surfaced by the UI: a user can perceive it and potentially act on it. Elements that are not surfaced are therefore not interactive, for instance, an input declared as hidden. Whether an interactive element is truly actionable, however, depends on the presence of an actuation listener, including browser-native effects, such as those of links or checkboxes.*
+> *Interactivity is defined hierarchically in terms of an element's application state: an element is (visually) perceivable if it is exposed to the user through the GUI. A perceivable element is further interactive if it is not excluded from user input. Actionability could moreover be narrowed down to interactive elements that have dynamic behaviour attached – a property that cannot reliably be detected at the element level.*
 >
 > Actionable ⊂ **Interactive** ⊂ All Elements
 
@@ -11,7 +11,7 @@
 > Get an idea of how it works: try the 🧪 **[Interactive Demo](./demo/demo.html)** in a local browser.
 
 ``` js
-import { checkInteractivity, filterInteractive } from "@webfuse-com/is-interactive";
+import { checkInteractivity, filterInteractive } from "@webfuse-com/ixdom";
 
 // Check if an element is interactive:
 const click = targetElement => {
@@ -96,11 +96,11 @@ type Options = {
 #### Module
 
 ``` console
-npm install webfuse-com/is-interactive
+npm install webfuse-com/ixdom
 ```
 
 ``` js
-import * as IsInteractive from "@webfuse-com/is-interactive";
+import * as IxDOM from "@webfuse-com/ixdom";
 ```
 
 ### Shadow DOM
@@ -121,7 +121,7 @@ npm install
 npm run build
 ```
 
-> Tests and debugging use the browser build (`dist.browser/is-interactive.js`): build first.
+> Tests and debugging use the browser build (`dist.browser/IxDOM.js`): build first.
 
 #### Test
 
@@ -152,7 +152,7 @@ npm run test:<SUITE> -- [<FLAG>*]
 npm run debug -- [<URL=https://example.org>]
 ```
 
-> Opens a visible browser on the page with the library injected as `window.IsInteractive`.
+> Opens a visible browser on the page with the library injected as `window.IxDOM`.
 
 #### Evaluate
 
@@ -181,7 +181,7 @@ npm run eval:webarena:sites:<command>
 npm run eval:webarena:<subject> -- --verbose --no-headless --split 10,20 --workers 4 --resume
 ```
 
-> `<subject>` ∈ { `dom`, `dom-interactive-only`, `dom-perceivable-only` }
+> `<subject>` ∈ { `dom`, `dom-interactive-only`, `dom-perceivable-only`, `dom-declared-only` }
 
 ``` console
 npm run eval:webarena:_summarize -- <results-date>

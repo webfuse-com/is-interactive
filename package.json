@@ -1,5 +1,5 @@
 {
-  "name": "@webfuse-com/is-interactive",
+  "name": "@webfuse-com/ixdom",
   "version": "1.0.0",
   "author": "Thassilo M. Schiepanski",
   "type": "module",
@@ -10,7 +10,7 @@
     "prepare": "husky",
     "build:lib": "npx esbuild \"./src/**/*.ts\" --outdir=./dist.lib/ --outbase=./src --platform=node --format=esm --target=es2022 --packages=external",
     "build:lib:watch": "npm run build:lib -- --watch",
-    "build:browser": "npx esbuild ./src/api.browser.ts --outfile=./dist.browser/is-interactive.js --bundle --external:jsdom",
+    "build:browser": "npx esbuild ./src/api.browser.ts --outfile=./dist.browser/IxDOM.js --bundle --external:jsdom",
     "build:browser:watch": "npm run build:browser -- --watch",
     "build:types": "npx tsc",
     "build": "npm run build:lib && npm run build:types && npm run build:browser",
@@ -30,27 +30,27 @@
     "eval:webarena:_start": "concurrently --kill-others --success first --names agent,eval --passthrough-arguments \"npm:eval:agent\" \"npm:eval:webarena:run -- {@}\" --",
     "eval:webarena:dom": "npm run eval:webarena:_start -- --agent eval/agent/subjects/dom.js,eval/agent/agent.js --name dom",
     "eval:webarena:dom:single": "npm run eval:webarena:dom -- --split 1 --verbose",
-    "eval:webarena:dom-interactive-only": "npm run eval:webarena:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-interactive-only.js,eval/agent/agent.js --name dom-interactive-only",
+    "eval:webarena:dom-interactive-only": "npm run eval:webarena:_start -- --agent dist.browser/IxDOM.js,eval/agent/subjects/dom-interactive-only.js,eval/agent/agent.js --name dom-interactive-only",
     "eval:webarena:dom-interactive-only:single": "npm run eval:webarena:dom-interactive-only -- --split 1 --verbose",
-    "eval:webarena:dom-perceivable-only": "npm run eval:webarena:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-perceivable-only.js,eval/agent/agent.js --name dom-perceivable-only",
+    "eval:webarena:dom-perceivable-only": "npm run eval:webarena:_start -- --agent dist.browser/IxDOM.js,eval/agent/subjects/dom-perceivable-only.js,eval/agent/agent.js --name dom-perceivable-only",
     "eval:webarena:dom-perceivable-only:single": "npm run eval:webarena:dom-perceivable-only -- --split 1 --verbose",
-    "eval:webarena:dom-declared-only": "npm run eval:webarena:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-declared-only.js,eval/agent/agent.js --name dom-declared-only",
+    "eval:webarena:dom-declared-only": "npm run eval:webarena:_start -- --agent dist.browser/IxDOM.js,eval/agent/subjects/dom-declared-only.js,eval/agent/agent.js --name dom-declared-only",
     "eval:webarena:dom-declared-only:single": "npm run eval:webarena:dom-declared-only -- --split 1 --verbose",
     "eval:live:run": "PYTHONWARNINGS=ignore PYTHONPATH=eval/eval_live python3.10 -m eval",
     "eval:live:_start": "concurrently --kill-others --success first --names agent,eval --passthrough-arguments \"npm:eval:agent\" \"npm:eval:live:run -- {@}\" --",
     "eval:live:dom": "npm run eval:live:_start -- --agent eval/agent/subjects/dom.js,eval/agent/agent.js --name dom",
-    "eval:live:dom-interactive-only": "npm run eval:live:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-interactive-only.js,eval/agent/agent.js --name dom-interactive-only",
-    "eval:live:dom-perceivable-only": "npm run eval:live:_start -- --agent dist.browser/is-interactive.js,eval/agent/subjects/dom-perceivable-only.js,eval/agent/agent.js --name dom-perceivable-only",
+    "eval:live:dom-interactive-only": "npm run eval:live:_start -- --agent dist.browser/IxDOM.js,eval/agent/subjects/dom-interactive-only.js,eval/agent/agent.js --name dom-interactive-only",
+    "eval:live:dom-perceivable-only": "npm run eval:live:_start -- --agent dist.browser/IxDOM.js,eval/agent/subjects/dom-perceivable-only.js,eval/agent/agent.js --name dom-perceivable-only",
     "eval:webarena:_summarize": "PYTHONPATH=eval/eval_webarena python3.10 -m _summarize --date"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/webfuse-com/is-interactive.git"
+    "url": "git+https://github.com/webfuse-com/IxDOM.git"
   },
   "bugs": {
-    "url": "https://github.com/webfuse-com/is-interactive/issues"
+    "url": "https://github.com/webfuse-com/IxDOM/issues"
   },
-  "homepage": "https://github.com/webfuse-com/is-interactive#readme",
+  "homepage": "https://github.com/webfuse-com/IxDOM#readme",
   "devDependencies": {
     "concurrently": "^9.2.5",
     "esbuild": "^0.28.0",

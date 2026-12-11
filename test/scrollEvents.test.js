@@ -35,9 +35,9 @@ test("scroll events", async () => {
             const positions = readPositions();
 
             // Both scroll the containers and the window temporarily (reversed axis probed for its origin)
-            window.IsInteractive.checkInteractivity(target);
-            window.IsInteractive.checkInteractivity(reversedTarget);
-            window.IsInteractive.filterInteractive(document);
+            window.IxDOM.checkInteractivity(target);
+            window.IxDOM.checkInteractivity(reversedTarget);
+            window.IxDOM.filterInteractive(document);
 
             const restoredPositions = readPositions();
 
@@ -45,7 +45,7 @@ test("scroll events", async () => {
 
             const temporary = { ...events };
 
-            window.IsInteractive.checkInteractivity(target);
+            window.IxDOM.checkInteractivity(target);
 
             // Genuine scroll within the same frame
             container.scrollTop = 10;

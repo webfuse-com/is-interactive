@@ -6,7 +6,7 @@ import { observeScrollEvents } from "./util.scroll.js";
 
 declare global {
     interface Window {
-        IsInteractive: {
+        IxDOM: {
             checkInteractivity: typeof checkInteractivity;
             filterInteractive: typeof filterInteractive;
         };
@@ -18,7 +18,7 @@ exposeClosedShadowRoots();
 // Ahead of the page's own listeners if loaded before its scripts
 observeScrollEvents();
 
-window.IsInteractive = {
+window.IxDOM = {
     checkInteractivity,
     filterInteractive
 };

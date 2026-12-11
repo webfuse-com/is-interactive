@@ -1,7 +1,7 @@
 window.AgentSnapshot = {
     create() {
         // Perceivability checks only: elements visible in the GUI remain, even if not operable (e.g., disabled)
-        return IsInteractive.filterInteractive(document.body, {
+        return IxDOM.filterInteractive(document.body, {
             ariaHidden: true,
             ariaDisabled: true,
             hidden: true,

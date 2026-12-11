@@ -217,7 +217,7 @@ test("filterInteractive()", async () => {
                             ?? document.querySelector(`#${TARGET_ELEMENT_KEY}`)
                         )
                             ?? document;
-                        const filtered = window.IsInteractive.filterInteractive(
+                        const filtered = window.IxDOM.filterInteractive(
                             dom,
                             {
                                 ariaHidden: true,

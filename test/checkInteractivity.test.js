@@ -732,7 +732,7 @@ test("checkInteractivity()", async () => {
                         .map(({ options, checks }) => {
                             try {
                                 return {
-                                    result: window.IsInteractive.checkInteractivity(
+                                    result: window.IxDOM.checkInteractivity(
                                         window[TARGET_ELEMENT_KEY]
                                         ?? document.querySelector(`#${TARGET_ELEMENT_KEY}`),
                                         {

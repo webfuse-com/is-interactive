@@ -1,5 +1,5 @@
 window.AgentSnapshot = {
     create() {
-        return IsInteractive.filterInteractive(document.body).outerHTML;
+        return IxDOM.filterInteractive(document.body).outerHTML;
     }
 };

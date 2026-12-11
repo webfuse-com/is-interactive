@@ -1,26 +1,26 @@
-# Is Interactive? API
+# IxDOM API
 
-`is-interactive` is a typed JavaScript library that decides whether web elements are surfaced by the UI (perceivable and potentially actionable) and filters DOM trees down to those elements.
+`IxDOM` is a typed JavaScript library for DOM element interactivity: check element interactivity, i.e., whether it is surfaced by the GUI (visually perceivable) and not excluded from input (e.g., ARIA hidden), or filter the DOM for interactive subtrees.
 
 ## Installation
 
 #### Module
 
 ``` console
-npm install webfuse-com/is-interactive
+npm install webfuse-com/ixdom
 ```
 
 ``` js
-import { checkInteractivity, filterInteractive } from "@webfuse-com/is-interactive";
+import { checkInteractivity, filterInteractive } from "@webfuse-com/ixdom";
 ```
 
 #### Browser
 
 ``` html
-<script src="dist.browser/is-interactive.js"></script>
+<script src="dist.browser/IxDOM.js"></script>
 ```
 
-> The browser bundle exposes the API via the global `window.IsInteractive`.
+> The browser bundle exposes the API via the global `window.IxDOM`.
 
 ## Checking Functions
 
@@ -195,7 +195,7 @@ filterInteractive(document, {}, {
 Types are provided for TypeScript usage:
 
 ``` ts
-import type { InteractivityChecks, InteractivityOptions, InteractivityResult } from "@webfuse-com/is-interactive";
+import type { InteractivityChecks, InteractivityOptions, InteractivityResult } from "@webfuse-com/ixdom";
 ```
 
 | Type | Description |

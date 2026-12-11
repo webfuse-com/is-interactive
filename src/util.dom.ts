@@ -29,7 +29,7 @@ const CLIP_OVERFLOW_VALUES: string[] = [ "clip" ];
 const SCROLL_OVERFLOW_VALUES: string[] = [ "hidden", "auto", "scroll" ];
 const NON_OVERFLOW_DISPLAY_VALUES: string[] = [ "inline", "contents" ];
 const MAX_BOX_TARGET_CANDIDATES: number = 64;
-const REGISTRY_KEY: symbol = Symbol.for("is-interactive.registry");
+const REGISTRY_KEY: symbol = Symbol.for("IxDOM.registry");
 
 // Only forms and documents expose named items that shadow their DOM members (e.g., <input name="matches">)
 const ELEMENT_PROTOTYPES: object[] = [ HTMLElement.prototype, Element.prototype, Node.prototype, EventTarget.prototype ];

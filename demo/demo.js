@@ -83,7 +83,7 @@ window.DEMO = (() => {
                 .shadowRoot
                 .getElementById(id.trim().replace(/^#?/, ""));
 
-            const interactivity = IsInteractive.checkInteractivity(
+            const interactivity = IxDOM.checkInteractivity(
                 element,
                 checks
             );
@@ -100,7 +100,7 @@ window.DEMO = (() => {
         const feedbackElement = document.querySelector("#controls-result-filterInteractive");
 
         try {
-            const interactiveDOM = IsInteractive.filterInteractive(
+            const interactiveDOM = IxDOM.filterInteractive(
                 document.querySelector("demo-page").shadowRoot.querySelector("main"),
                 checks
             );

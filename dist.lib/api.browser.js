@@ -4,7 +4,7 @@ import { exposeClosedShadowRoots } from "./util.dom.js";
 import { observeScrollEvents } from "./util.scroll.js";
 exposeClosedShadowRoots();
 observeScrollEvents();
-window.IsInteractive = {
+window.IxDOM = {
   checkInteractivity,
   filterInteractive
 };

@@ -21,7 +21,7 @@ const browser = await puppeteer.launch({
 const page = (await browser.pages())[0];
 
 await page.evaluateOnNewDocument(
-    (await readFile(join(import.meta.dirname, "../dist.browser/is-interactive.js"))).toString()
+    (await readFile(join(import.meta.dirname, "../dist.browser/IxDOM.js"))).toString()
 );
 
 await page.goto(URL, {
@@ -29,5 +29,5 @@ await page.goto(URL, {
 });
 
 await page.evaluate(() => {
-    console.log("Access 'window.IsInteractive'")
+    console.log("Access 'window.IxDOM'")
 });

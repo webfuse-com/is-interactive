@@ -37,7 +37,7 @@
   var SCROLL_OVERFLOW_VALUES = ["hidden", "auto", "scroll"];
   var NON_OVERFLOW_DISPLAY_VALUES = ["inline", "contents"];
   var MAX_BOX_TARGET_CANDIDATES = 64;
-  var REGISTRY_KEY = /* @__PURE__ */ Symbol.for("is-interactive.registry");
+  var REGISTRY_KEY = /* @__PURE__ */ Symbol.for("IxDOM.registry");
   var ELEMENT_PROTOTYPES = [HTMLElement.prototype, Element.prototype, Node.prototype, EventTarget.prototype];
   var DOCUMENT_PROTOTYPES = [Document.prototype, Node.prototype, EventTarget.prototype];
   var FOREIGN_FORM_TAG = "[object HTMLFormElement]";
@@ -1736,7 +1736,7 @@
   // src/api.browser.ts
   exposeClosedShadowRoots();
   observeScrollEvents();
-  window.IsInteractive = {
+  window.IxDOM = {
     checkInteractivity,
     filterInteractive
   };
